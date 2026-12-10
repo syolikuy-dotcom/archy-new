@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Archys</string>
+    <string name="widget_label_4x2">Archys Pemutar 4×2</string>
+    <string name="widget_label_2x2">Archys Kotak 2×2</string>
+    <string name="widget_label_4x1">Archys Mini 4×1</string>
+    <string name="widget_label_2x4">Archys Vertikal 2×4</string>
+    <string name="widget_label_1x1">Archys Ringkas 1×1</string>
+</resources>

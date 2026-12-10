@@ -1,0 +1,32 @@
+{
+  "name": "archys-music-api",
+  "version": "5.0.0",
+  "description": "Archys Music Backend — Listen Together, Auth Cloud Sync, Monitoring Dashboard & APK Update API by wtf.w4n_",
+  "author": "wtf.w4n_",
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js",
+    "build": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/app-update-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js",
+    "lint": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/app-update-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js"
+  },
+  "dependencies": {
+    "@distube/ytdl-core": "^5.2.1",
+    "compression": "^1.8.1",
+    "dotenv": "^18.0.10",
+    "express": "^4.21.2",
+    "helmet": "^8.1.0"
+  },
+  "keywords": [
+    "youtube",
+    "api",
+    "scraper",
+    "ytdl",
+    "express"
+  ],
+  "license": "MIT"
+}

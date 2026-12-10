@@ -1,0 +1,578 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:dio/dio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/config/app_config.dart';
+import '../models/music_models.dart';
+import 'direct_lyrics_service.dart';
+import 'external_import_service.dart';
+import 'innertube_service.dart';
+
+class MusicApiClient {
+  final String baseUrl;
+  final String apiKey;
+  final String lyricsSourceName;
+  late final Dio _dio;
+  late final InnerTubeService innerTube;
+  late final DirectLyricsService lyricsService;
+  late final ExternalImportService externalImport;
+
+  MusicApiClient({
+    required String baseUrl,
+    this.apiKey = '',
+    SharedPreferences? prefs,
+    String hl = 'en',
+    String gl = 'ID',
+    this.lyricsSourceName = 'Auto Terbaik',
+  }) : baseUrl = AppConfig.sanitizeCompiledUrl(baseUrl) {
+    _dio = Dio(
+      BaseOptions(
+        baseUrl: this.baseUrl,
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 25),
+        headers: {
+          'Accept': 'application/json',
+          if (apiKey.trim().isNotEmpty) 'X-API-Key': apiKey.trim(),
+        },
+      ),
+    );
+    innerTube = InnerTubeService(prefs: prefs, hl: hl, gl: gl);
+    lyricsService = DirectLyricsService(innerTube: innerTube);
+    externalImport = ExternalImportService();
+  }
+
+  Map<String, String> get authHeaders => {
+        if (apiKey.trim().isNotEmpty) 'X-API-Key': apiKey.trim(),
+      };
+
+  String buildGoogleLoginUrl() {
+    return '$baseUrl/api/auth/google/start?platform=flutter';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Direct Serverless InnerTube Music Operations (Metrolist Architecture)
+  // ---------------------------------------------------------------------------
+
+  Future<List<MusicSection>> getHome() => innerTube.getHome();
+
+  Future<List<MusicMood>> getMoods() => innerTube.getMoods();
+
+  Future<List<MusicSection>> getMoodPlaylists(String browseId, String params) =>
+      innerTube.getMoodPlaylists(browseId, params);
+
+  Future<List<MusicSection>> getExplore() => innerTube.getExplore();
+
+  Future<List<MusicSection>> getCharts() => innerTube.getCharts();
+
+  Future<List<String>> getSuggestions(String query) =>
+      innerTube.getSuggestions(query);
+
+  Future<SearchResponseModel> search(
+    String query, {
+    String filter = 'all',
+    String? continuation,
+  }) =>
+      innerTube.search(query, filter: filter, continuation: continuation);
+
+  Future<MusicArtistDetail> getArtist(String id) => innerTube.getArtist(id);
+
+  Future<MusicAlbumDetail> getAlbum(String id, {String? continuation}) =>
+      innerTube.getAlbum(id, continuation: continuation);
+
+  Future<MusicPlaylistDetail> getPlaylist(String id, {String? continuation}) =>
+      innerTube.getPlaylist(id, continuation: continuation);
+
+  Future<MusicSongDetail> getSongDetail(String id) => innerTube.getSongDetail(id);
+
+  Future<List<MusicItem>> getRadioQueue(String id) => innerTube.getRadioQueue(id);
+
+  Future<List<MusicItem>> getYtmLikedSongs() => innerTube.getYtmLikedSongs();
+
+  Future<LyricsResult> getLyrics(
+    String id, {
+    String? title,
+    String? artist,
+    int? durationSeconds,
+  }) =>
+      lyricsService.getLyrics(
+        id,
+        title: title,
+        artist: artist,
+        durationSeconds: durationSeconds,
+        sourcePreference: lyricsSourceName,
+      );
+
+  Future<List<({String? romanized, String? translated})>> getLyricsAssist({
+    required List<String> lines,
+    required String targetLang,
+    required bool romanize,
+    required bool translate,
+  }) =>
+      lyricsService.getLyricsAssist(
+        lines: lines,
+        targetLang: targetLang,
+        romanize: romanize,
+        translate: translate,
+      );
+
+  Future<ResolvedMediaStream> resolveAudioStream(
+    String trackId, {
+    AudioQuality quality = AudioQuality.hires,
+    bool forceRefresh = false,
+  }) =>
+      innerTube.resolveAudioStream(
+        trackId,
+        quality: quality,
+        forceRefresh: forceRefresh,
+      );
+
+  Future<ResolvedMediaStream?> resolveVideoStream(
+    String trackId, {
+    String quality = 'medium',
+    bool forceRefresh = false,
+    bool forWebView = true,
+  }) =>
+      innerTube.resolveVideoStream(
+        trackId,
+        quality: quality,
+        forceRefresh: forceRefresh,
+        forWebView: forWebView,
+      );
+
+  Future<List<MusicItem>> searchMusicVideos(String title, String artist) =>
+      innerTube.searchMusicVideos(title, artist);
+
+  Future<MatchedMusicVideo> resolveMatchingMusicVideo(MusicItem track) =>
+      innerTube.resolveMatchingMusicVideo(track);
+
+  Future<String> downloadTrackOffline(
+    MusicItem track, {
+    required AudioQuality quality,
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory('${dir.path}/offline_audio');
+    if (!await folder.exists()) {
+      await folder.create(recursive: true);
+    }
+    final resolved = await resolveAudioStream(track.id, quality: quality);
+    final safeId = track.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final filePath = '${folder.path}/$safeId.${resolved.extension}';
+    final dlDio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(minutes: 5),
+      ),
+    );
+    try {
+      await dlDio.download(
+        resolved.url,
+        filePath,
+        onReceiveProgress: onProgress,
+        options: Options(headers: resolved.headers),
+      );
+      return filePath;
+    } catch (err) {
+      // Retry once with fresh stream URL in case CDN URL expired mid-download
+      try {
+        final refreshed = await resolveAudioStream(
+          track.id,
+          quality: quality,
+          forceRefresh: true,
+        );
+        await dlDio.download(
+          refreshed.url,
+          filePath,
+          onReceiveProgress: onProgress,
+          options: Options(headers: refreshed.headers),
+        );
+        return filePath;
+      } catch (retryErr) {
+        throw _toApiError(retryErr);
+      }
+    }
+  }
+
+  Future<Map<String, dynamic>> importExternalPlaylist(String url) =>
+      externalImport.resolveExternalPlaylist(url);
+
+  Future<bool> checkDirectInnerTubeHealth() async {
+    try {
+      final sections = await innerTube.getExplore();
+      return sections.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool isSongCacheFile(String path) {
+    final lower = path.toLowerCase();
+    if (lower.contains('offline_audio') || lower.contains('flutter_assets')) {
+      return false;
+    }
+    return lower.contains('just_audio') ||
+        lower.contains('exoplayer') ||
+        lower.endsWith('.exo') ||
+        lower.endsWith('.m4a') ||
+        lower.endsWith('.mp3') ||
+        lower.endsWith('.opus') ||
+        lower.endsWith('.webm') ||
+        lower.endsWith('.flac') ||
+        lower.endsWith('.wav');
+  }
+
+  static bool isImageCacheFile(String path) {
+    final lower = path.toLowerCase();
+    if (lower.contains('offline_audio') || lower.contains('flutter_assets')) {
+      return false;
+    }
+    return lower.contains('cachedimage') ||
+        lower.contains('image_cache') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp');
+  }
+
+  static Future<void> pruneTempCaches({
+    required bool songCacheEnabled,
+    required int songCacheLimitMb,
+    required int imageCacheLimitMb,
+  }) async {
+    try {
+      final tmpDir = await getTemporaryDirectory();
+      final supDir = await getApplicationSupportDirectory();
+      final songEntries = <({File file, int size, DateTime modified})>[];
+      final imgEntries = <({File file, int size, DateTime modified})>[];
+      var totalSongBytes = 0;
+      var totalImgBytes = 0;
+
+      for (final root in [tmpDir, supDir]) {
+        if (!await root.exists()) continue;
+        await for (final entity in root.list(recursive: true, followLinks: false)) {
+          if (entity is! File) continue;
+          final path = entity.path;
+          if (isSongCacheFile(path)) {
+            if (!songCacheEnabled) {
+              try {
+                await entity.delete();
+              } catch (_) {}
+              continue;
+            }
+            try {
+              final stat = await entity.stat();
+              totalSongBytes += stat.size;
+              songEntries.add((file: entity, size: stat.size, modified: stat.modified));
+            } catch (_) {}
+          } else if (isImageCacheFile(path)) {
+            try {
+              final stat = await entity.stat();
+              totalImgBytes += stat.size;
+              imgEntries.add((file: entity, size: stat.size, modified: stat.modified));
+            } catch (_) {}
+          }
+        }
+      }
+
+      final songLimitBytes = songCacheLimitMb.clamp(64, 8192) * 1024 * 1024;
+      if (songCacheEnabled && totalSongBytes > songLimitBytes) {
+        songEntries.sort((a, b) => a.modified.compareTo(b.modified));
+        for (final entry in songEntries) {
+          if (totalSongBytes <= songLimitBytes) break;
+          try {
+            await entry.file.delete();
+            totalSongBytes -= entry.size;
+          } catch (_) {}
+        }
+      }
+
+      final imgLimitBytes = imageCacheLimitMb.clamp(64, 2048) * 1024 * 1024;
+      if (totalImgBytes > imgLimitBytes) {
+        imgEntries.sort((a, b) => a.modified.compareTo(b.modified));
+        for (final entry in imgEntries) {
+          if (totalImgBytes <= imgLimitBytes) break;
+          try {
+            await entry.file.delete();
+            totalImgBytes -= entry.size;
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Optional Server Endpoints (Listen Together, Cloud Sync, Admin Node)
+  // ---------------------------------------------------------------------------
+
+  Map<String, dynamic> _asMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    if (data is String) {
+      final trimmed = data.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          final decoded = jsonDecode(trimmed);
+          if (decoded is Map) return Map<String, dynamic>.from(decoded);
+        } catch (_) {}
+      }
+      if (trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) {
+        throw const MusicApiException('Server returned an unexpected HTML page instead of JSON.');
+      }
+    }
+    return <String, dynamic>{};
+  }
+
+  MusicApiException _toApiError(Object err) {
+    if (err is MusicApiException) return err;
+    if (err is DioException) {
+      final status = err.response?.statusCode;
+      final raw = err.response?.data;
+      if (raw is Map) {
+        final msg = (raw['error'] ?? raw['message'] ?? '').toString().trim();
+        if (msg.isNotEmpty) {
+          return MusicApiException(msg, statusCode: status);
+        }
+      } else if (raw is String) {
+        final trimmed = raw.trim();
+        if (trimmed.startsWith('{')) {
+          try {
+            final parsed = jsonDecode(trimmed);
+            if (parsed is Map && (parsed['error'] != null || parsed['message'] != null)) {
+              return MusicApiException(
+                (parsed['error'] ?? parsed['message']).toString(),
+                statusCode: status,
+              );
+            }
+          } catch (_) {}
+        }
+        if (status != null) {
+          return MusicApiException('Server responded with status HTTP $status', statusCode: status);
+        }
+      }
+      if (err.type == DioExceptionType.connectionTimeout ||
+          err.type == DioExceptionType.receiveTimeout) {
+        return const MusicApiException(
+          'Koneksi timeout. Periksa jaringan internet atau server Dengar Bersama.',
+        );
+      }
+      return MusicApiException(
+        err.message ?? 'Network request failed. Please try again.',
+        statusCode: status,
+      );
+    }
+    return MusicApiException(err.toString());
+  }
+
+  Future<Map<String, dynamic>> _getJson(
+    String path, {
+    Map<String, dynamic>? query,
+    Map<String, dynamic>? headers,
+    Dio? client,
+  }) async {
+    try {
+      final res = await (client ?? _dio).get<dynamic>(
+        path,
+        queryParameters: query,
+        options: headers != null ? Options(headers: headers) : null,
+      );
+      final map = _asMap(res.data);
+      if (map['success'] == false) {
+        throw MusicApiException(
+          (map['error'] ?? map['message'] ?? 'Request failed').toString(),
+          statusCode: res.statusCode,
+        );
+      }
+      return map;
+    } catch (err) {
+      throw _toApiError(err);
+    }
+  }
+
+  Future<Map<String, dynamic>> _sendJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, dynamic>? headers,
+    Dio? client,
+  }) async {
+    try {
+      final res = await (client ?? _dio).request<dynamic>(
+        path,
+        data: body,
+        options: Options(method: method, headers: headers),
+      );
+      final map = _asMap(res.data);
+      if (map['success'] == false) {
+        throw MusicApiException(
+          (map['error'] ?? map['message'] ?? 'Request failed').toString(),
+          statusCode: res.statusCode,
+        );
+      }
+      return map;
+    } catch (err) {
+      throw _toApiError(err);
+    }
+  }
+
+  Future<AuthStatus> getAuthStatus() async {
+    final data = await _getJson('/api/auth/status');
+    return AuthStatus.fromJson(data);
+  }
+
+  Future<({String token, AuthUser user})> createYtmSession({
+    String? email,
+    String? name,
+    String? picture,
+    String? accountKey,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/auth/ytm-session',
+      body: {
+        if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        if (picture != null && picture.trim().isNotEmpty) 'picture': picture.trim(),
+        if (accountKey != null && accountKey.trim().isNotEmpty)
+          'accountKey': accountKey.trim(),
+      },
+    );
+    final token = (data['token'] ?? '').toString();
+    final rawUser = data['user'];
+    final user = rawUser is Map
+        ? AuthUser.fromJson(Map<String, dynamic>.from(rawUser))
+        : AuthUser.fromJson(data);
+    return (token: token, user: user);
+  }
+
+  Future<AuthUser> getCurrentUser(String token) async {
+    final data = await _getJson(
+      '/api/auth/me',
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final raw = data['user'];
+    if (raw is Map) {
+      return AuthUser.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return AuthUser.fromJson(data);
+  }
+
+  Future<CloudLibrarySnapshot> pullCloudLibrary(String token) async {
+    final data = await _getJson(
+      '/api/user/sync',
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final raw = data['library'];
+    if (raw is Map) {
+      return CloudLibrarySnapshot.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return CloudLibrarySnapshot.fromJson(data);
+  }
+
+  Future<CloudLibrarySnapshot> pushCloudLibrary(
+    String token,
+    Map<String, dynamic> payload,
+  ) async {
+    final data = await _sendJson(
+      'PUT',
+      '/api/user/sync',
+      body: payload,
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    final raw = data['library'];
+    if (raw is Map) {
+      return CloudLibrarySnapshot.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return CloudLibrarySnapshot.fromJson(data);
+  }
+
+  Future<AppUpdateInfo> getAppUpdate() async {
+    final data = await _getJson('/api/app/update');
+    return AppUpdateInfo.fromJson(data);
+  }
+
+  Future<void> sendAppHeartbeat({
+    required String clientId,
+    required String appVersion,
+    required int buildCode,
+    required String platform,
+    required String iconKey,
+    required String theme,
+  }) async {
+    try {
+      await _dio.post<dynamic>(
+        '/api/app/heartbeat',
+        data: {
+          'clientId': clientId,
+          'appVersion': appVersion,
+          'buildCode': buildCode,
+          'platform': platform,
+          'iconKey': iconKey,
+          'theme': theme,
+        },
+        options: Options(
+          sendTimeout: const Duration(seconds: 6),
+          receiveTimeout: const Duration(seconds: 6),
+        ),
+      );
+    } catch (_) {
+      // Telemetry heartbeat must never block app startup
+    }
+  }
+
+  Future<ListenTogetherRoom> createListenTogetherRoom(String hostName) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/host',
+      body: {'hostName': hostName},
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> joinListenTogetherRoom(
+    String roomCode,
+    String memberName,
+  ) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/join',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'memberName': memberName,
+      },
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> getListenTogetherState(String roomCode) async {
+    final data = await _getJson(
+      '/api/listen-together/state',
+      query: {'code': roomCode.trim().toUpperCase()},
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<void> syncListenTogetherRoom({
+    required String roomCode,
+    required String hostToken,
+    required MusicItem? track,
+    required bool isPlaying,
+    required int positionMs,
+  }) async {
+    await _sendJson(
+      'POST',
+      '/api/listen-together/sync',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+        'track': track?.toJson(),
+        'isPlaying': isPlaying,
+        'positionMs': positionMs,
+      },
+    );
+  }
+
+  Future<List<MusicItem>> importYtmLikedSongsSafe() => getYtmLikedSongs();
+
+  Future<List<MusicItem>> getYtmHistory() => innerTube.getYtmHistory();
+}

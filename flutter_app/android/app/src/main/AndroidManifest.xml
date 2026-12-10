@@ -1,0 +1,238 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <application
+        android:label="Archys"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="true"
+        android:enableOnBackInvokedCallback="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:alwaysRetainTaskState="true"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="archys" android:host="auth" />
+                <data android:scheme="lunarellys" android:host="auth" />
+            </intent-filter>
+        </activity>
+
+        <!-- 20 selectable launcher icon activity-aliases (default enabled: IconMalam) -->
+        <activity-alias
+            android:name="com.lunarellys.music.IconBawaan"
+            android:targetActivity=".MainActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Archys"
+            android:icon="@drawable/ic_app_bawaan">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias android:name="com.lunarellys.music.IconMalam" android:targetActivity=".MainActivity" android:enabled="true" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_malam">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconKaca" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_kaca">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconEmas" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_emas">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconHutan" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_hutan">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconSamudra" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_samudra">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconSenja" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_senja">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconPiringan" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_piringan">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconNeon" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_neon">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconGema" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_gema">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconBintang" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_bintang">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconAurora" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_aurora">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconSakura" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_sakura">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconMono" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_mono">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconKopi" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_kopi">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconRuby" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_ruby">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconZamrud" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_zamrud">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconSiber" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_siber">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconPastel" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_pastel">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+        <activity-alias android:name="com.lunarellys.music.IconBaja" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Archys" android:icon="@drawable/ic_app_baja">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity-alias>
+
+        <activity
+            android:name=".LockScreenPlayerActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:excludeFromRecents="true"
+            android:showOnLockScreen="true"
+            android:taskAffinity="com.lunarellys.music.lockscreen"
+            android:theme="@style/LockScreenTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true" />
+
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".ArchysTaskMonitorService"
+            android:exported="false"
+            android:stopWithTask="false" />
+
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true"
+            tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".ArchysWidget4x2Provider"
+            android:exported="true"
+            android:label="@string/widget_label_4x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/archys_widget_4x2_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ArchysWidget2x2Provider"
+            android:exported="true"
+            android:label="@string/widget_label_2x2">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/archys_widget_2x2_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ArchysWidget4x1Provider"
+            android:exported="true"
+            android:label="@string/widget_label_4x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/archys_widget_4x1_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ArchysWidget2x4Provider"
+            android:exported="true"
+            android:label="@string/widget_label_2x4">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/archys_widget_2x4_info" />
+        </receiver>
+
+        <receiver
+            android:name=".ArchysWidget1x1Provider"
+            android:exported="true"
+            android:label="@string/widget_label_1x1">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/archys_widget_1x1_info" />
+        </receiver>
+
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+    </queries>
+</manifest>
