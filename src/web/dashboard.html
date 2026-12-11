@@ -796,6 +796,61 @@
       </div>
     </section>
 
+    <section class="two-col" style="margin-bottom:18px;">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Kirim Notifikasi Push Langsung ke APK</h2>
+            <p class="panel-sub">Mengirim notifikasi sistem (heads-up tray Android) real-time ke seluruh perangkat.</p>
+          </div>
+          <span class="pill-badge mono" id="sseClientsBadge">0 stream aktif</span>
+        </div>
+
+        <form id="pushNotifForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="notifTypeSelect">Jenis Notifikasi</label>
+              <select id="notifTypeSelect" class="select">
+                <option value="announcement">Pengumuman</option>
+                <option value="update">Pembaruan APK</option>
+                <option value="info">Informasi</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="notifVersionInput">Versi / Tag (Opsional)</label>
+              <input id="notifVersionInput" class="input mono" type="text" placeholder="5.0.1">
+            </div>
+          </div>
+          <div class="field">
+            <label for="notifTitleInput">Judul Notifikasi</label>
+            <input id="notifTitleInput" class="input" type="text" placeholder="Contoh: Pembaruan Archys v5.0.1" required>
+          </div>
+          <div class="field">
+            <label for="notifBodyInput">Isi Pesan Notifikasi</label>
+            <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan notifikasi yang muncul di bar status Android pengguna..."></textarea>
+          </div>
+          <div class="field">
+            <label for="notifApkUrlInput">Tautan Unduhan APK (Opsional)</label>
+            <input id="notifApkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys.apk">
+          </div>
+          <div class="form-actions">
+            <button type="submit" id="sendNotifBtn" class="btn btn-primary">Kirim Notifikasi Push</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Riwayat Notifikasi Push</h2>
+            <p class="panel-sub">Notifikasi yang dikirim ke baki sistem Android pengguna.</p>
+          </div>
+          <span class="pill-badge mono" id="notifCountBadge">0 notifikasi</span>
+        </div>
+        <div class="table-wrap" id="notifTableWrap"></div>
+      </div>
+    </section>
+
     <section class="panel" style="margin-bottom:18px;">
       <div class="panel-head">
         <div>
@@ -811,7 +866,7 @@
       <div class="panel-head">
         <div>
           <h2 class="panel-title">Pengguna Terdaftar (Terbaru)</h2>
-          <p class="panel-sub">Ringkasan akun yang tersinkronisasi melalui Google Cloud Sync.</p>
+          <p class="panel-sub">Ringkasan akun yang tersinkronisasi melalui Cloud Sync.</p>
         </div>
         <span class="pill-badge mono" id="usersCountBadge">0 pengguna</span>
       </div>

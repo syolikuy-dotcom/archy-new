@@ -5,15 +5,15 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Subtle sapphire ambient resonance glow behind arch -->
+    <!-- Subtle silver-slate ambient resonance glow behind arch (Malam theme) -->
     <path
-        android:fillColor="#1C60A5FA"
+        android:fillColor="#1C94A3B8"
         android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
 
     <!-- Modern Archys acoustic arch framing 3 rounded equalizer bars -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#F8FAFC"
+        android:strokeColor="#FFFFFF"
         android:strokeWidth="7.1"
         android:strokeLineCap="round"
         android:pathData="M31.22,65.72 A24.5,24.5 0 1,1 76.78,65.72" />
@@ -21,19 +21,19 @@
     <!-- 3 rounded vertical equalizer bars inside the arch -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#F8FAFC"
+        android:strokeColor="#FFFFFF"
         android:strokeWidth="7.35"
         android:strokeLineCap="round"
         android:pathData="M42.04,57.62 L42.04,68.66" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#60A5FA"
+        android:strokeColor="#94A3B8"
         android:strokeWidth="7.35"
         android:strokeLineCap="round"
         android:pathData="M54.00,46.12 L54.00,68.66" />
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#F8FAFC"
+        android:strokeColor="#FFFFFF"
         android:strokeWidth="7.35"
         android:strokeLineCap="round"
         android:pathData="M65.96,53.62 L65.96,68.66" />

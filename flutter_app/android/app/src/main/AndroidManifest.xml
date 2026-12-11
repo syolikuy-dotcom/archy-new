@@ -44,6 +44,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="archys" android:host="auth" />
+                <data android:scheme="archys" android:host="sync" />
+                <data android:scheme="archys" android:host="room" />
                 <data android:scheme="lunarellys" android:host="auth" />
             </intent-filter>
         </activity>

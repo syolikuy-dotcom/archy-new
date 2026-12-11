@@ -100,14 +100,11 @@ class _LaunchSplashGateState extends State<LaunchSplashGate>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = AppColors.isDark(context);
-    final bg = isDark ? const Color(0xFF0D0F12) : const Color(0xFFF6F7F9);
-    final ink = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF101216);
-    final sub = isDark ? Colors.white60 : const Color(0xFF5A616C);
-    final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0A84FF);
-    final trackBg = isDark
-        ? Colors.white.withAlpha(24)
-        : Colors.black.withAlpha(20);
+    const bg = Color(0xFF08090C);
+    const ink = Color(0xFFFFFFFF);
+    const sub = Color(0xFF94A3B8);
+    const accent = Color(0xFF94A3B8);
+    final trackBg = Colors.white.withAlpha(24);
 
     return Stack(
       children: [
@@ -161,8 +158,8 @@ class _LaunchSplashGateState extends State<LaunchSplashGate>
                                                 shape: BoxShape.circle,
                                                 gradient: RadialGradient(
                                                   colors: [
-                                                    accent.withAlpha(isDark ? 48 : 34),
-                                                    accent.withAlpha(isDark ? 14 : 10),
+                                                    accent.withAlpha(48),
+                                                    accent.withAlpha(14),
                                                     Colors.transparent,
                                                   ],
                                                   stops: const [0.0, 0.56, 1.0],
@@ -253,14 +250,12 @@ class _LaunchSplashGateState extends State<LaunchSplashGate>
                                               child: Container(
                                                 decoration: BoxDecoration(
                                                   borderRadius: BorderRadius.circular(999),
-                                                  gradient: LinearGradient(
-                                                    colors: [
-                                                      accent,
-                                                      isDark
-                                                          ? const Color(0xFF818CF8)
-                                                          : const Color(0xFF38BDF8),
-                                                    ],
-                                                  ),
+                                                    gradient: const LinearGradient(
+                                                      colors: [
+                                                        Color(0xFFFFFFFF),
+                                                        Color(0xFF94A3B8),
+                                                      ],
+                                                    ),
                                                   boxShadow: [
                                                     BoxShadow(
                                                       color: accent.withAlpha(90),

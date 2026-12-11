@@ -1,0 +1,157 @@
+FLUTTER BUILD ERROR REPORT
+────────────────────────────────────────────────
+Project      : flutter_app.zip
+Mode         : release
+Run ID       : 48686752505
+Failed Step  : Build APK
+Duration     : 4 Menit 25 Detik
+Generated At : 2026-12-11T01:06:36.894Z
+────────────────────────────────────────────────
+
+[1] RINGKASAN — Dart error diprioritaskan di paling atas:
+────────────────────────────────────────────────
+lib/ui/widgets/archys_profile_widgets.dart:987:37: Error: The getter 'artistId' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+lib/ui/widgets/archys_profile_widgets.dart:991:23: Error: The getter 'thumbnailUrl' isn't defined for the type 'MusicItem'.
+lib/ui/screens/detail_screens.dart:3521:35: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+lib/ui/screens/detail_screens.dart:3656:30: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+lib/ui/screens/detail_screens.dart:3752:38: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+lib/ui/screens/detail_screens.dart:3904:58: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+lib/ui/screens/detail_screens.dart:4829:35: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'artistId'.
+id: existing?.id ?? (item.artistId ?? key),
+^^^^^^^^
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'thumbnailUrl'.
+: (item.thumbnailUrl ?? ''),
+^^^^^^^^^^^^
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+track.displayArtist,
+^^^^^^^^^^^^^
+item.displayArtist,
+'${req.track.displayArtist} · dari ${req.requestedBy}',
+trackArtist: currentTrack?.displayArtist ?? '',
+Target kernel_snapshot_program failed: Exception
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildRelease'.
+> Process 'command '/opt/hostedtoolcache/flutter/stable-3.41.9-x64/flutter/bin/flutter'' finished with non-zero exit value 1
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 3m 50s
+Running Gradle task 'assembleRelease'...                          231.6s
+Gradle task assembleRelease failed with exit code 1
+##[error]Process completed with exit code 1.
+##[start-action display=Cache pub dependencies;id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-pub]
+##[end-action id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-pub;outcome=skipped;conclusion=skipped;duration_ms=0]
+##[start-action display=Cache Flutter;id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-flutter]
+##[end-action id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-flutter;outcome=skipped;conclusion=skipped;duration_ms=0]
+(node:3473) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Cleaning up orphan processes
+Terminate orphan process: pid (2731) (java)
+Terminate orphan process: pid (2870) (java)
+Terminate orphan process: pid (3427) (java)
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/setup-java@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+────────────────────────────────────────────────
+
+[2] LOG ASLI (sesuai log base dari GitHub Actions, urutan & isi apa adanya):
+────────────────────────────────────────────────
+PROJECT_DIR: project_raw
+JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+FLUTTER_ROOT: /opt/hostedtoolcache/flutter/stable-3.41.9-x64/flutter
+PUB_CACHE: /home/runner/.pub-cache
+Running Gradle task 'assembleRelease'...
+Checking the license for package NDK (Side by side) 28.2.13676358 in /usr/local/lib/android/sdk/licenses
+License for package NDK (Side by side) 28.2.13676358 accepted.
+Preparing "Install NDK (Side by side) 28.2.13676358 v.28.2.13676358".
+"Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" ready.
+Installing NDK (Side by side) 28.2.13676358 in /usr/local/lib/android/sdk/ndk/28.2.13676358
+"Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" complete.
+"Install NDK (Side by side) 28.2.13676358 v.28.2.13676358" finished.
+Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+lib/ui/widgets/archys_profile_widgets.dart:974:25: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+artist: t.displayArtist,
+^^^^^^^^^^^^^
+lib/ui/widgets/archys_profile_widgets.dart:975:31: Error: The getter 'thumbnailUrl' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'thumbnailUrl'.
+thumbnailUrl: t.thumbnailUrl ?? '',
+^^^^^^^^^^^^
+lib/ui/widgets/archys_profile_widgets.dart:982:26: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+final key = item.displayArtist.trim();
+^^^^^^^^^^^^^
+lib/ui/widgets/archys_profile_widgets.dart:987:37: Error: The getter 'artistId' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'artistId'.
+id: existing?.id ?? (item.artistId ?? key),
+^^^^^^^^
+lib/ui/widgets/archys_profile_widgets.dart:991:23: Error: The getter 'thumbnailUrl' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'thumbnailUrl'.
+: (item.thumbnailUrl ?? ''),
+^^^^^^^^^^^^
+lib/ui/screens/detail_screens.dart:3521:35: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+track.displayArtist,
+^^^^^^^^^^^^^
+lib/ui/screens/detail_screens.dart:3656:30: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+item.displayArtist,
+^^^^^^^^^^^^^
+lib/ui/screens/detail_screens.dart:3752:38: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+'${req.track.displayArtist} · dari ${req.requestedBy}',
+^^^^^^^^^^^^^
+lib/ui/screens/detail_screens.dart:3904:58: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+trackArtist: currentTrack?.displayArtist ?? '',
+^^^^^^^^^^^^^
+lib/ui/screens/detail_screens.dart:4829:35: Error: The getter 'displayArtist' isn't defined for the type 'MusicItem'.
+- 'MusicItem' is from 'package:lunarellys_music/models/music_models.dart' ('lib/models/music_models.dart').
+Try correcting the name to the name of an existing getter, or defining a getter or field named 'displayArtist'.
+track.displayArtist,
+^^^^^^^^^^^^^
+Target kernel_snapshot_program failed: Exception
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':app:compileFlutterBuildRelease'.
+> Process 'command '/opt/hostedtoolcache/flutter/stable-3.41.9-x64/flutter/bin/flutter'' finished with non-zero exit value 1
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+BUILD FAILED in 3m 50s
+Running Gradle task 'assembleRelease'...                          231.6s
+Gradle task assembleRelease failed with exit code 1
+##[error]Process completed with exit code 1.
+##[start-action display=Cache pub dependencies;id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-pub]
+##[end-action id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-pub;outcome=skipped;conclusion=skipped;duration_ms=0]
+##[start-action display=Cache Flutter;id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-flutter]
+##[end-action id=__6d4122b2-b807-4d07-a528-cd62fbc23731.cache-flutter;outcome=skipped;conclusion=skipped;duration_ms=0]
+(node:3473) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Cleaning up orphan processes
+Terminate orphan process: pid (2731) (java)
+Terminate orphan process: pid (2870) (java)
+Terminate orphan process: pid (3427) (java)
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/setup-java@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+────────────────────────────────────────────────

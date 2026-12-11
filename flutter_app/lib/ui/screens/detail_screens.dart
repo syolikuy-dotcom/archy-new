@@ -13,12 +13,14 @@ import '../../state/auth_provider.dart';
 import '../../state/library_provider.dart';
 import '../../state/player_provider.dart';
 import '../../state/settings_provider.dart';
+import '../widgets/archys_profile_widgets.dart';
 import '../widgets/artwork_image.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/lunarellys_logo.dart';
 import '../widgets/media_card.dart';
 import '../widgets/subscreen_mini_player.dart';
 import '../widgets/track_tile.dart';
+import 'auth_screen.dart';
 import 'ytm_login_screen.dart';
 export 'settings_screen.dart';
 
@@ -1072,126 +1074,533 @@ class HistoryScreen extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// PROFILE SCREEN
+// PROFILE SCREEN ("Profil")
 // ---------------------------------------------------------------------------
-class ProfileScreen extends ConsumerWidget {
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _busy = false;
+
+  Future<void> _openPhotoOptions(BuildContext context, AuthUser user) async {
+    final choice = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(ctx, 'pick_gallery'),
+            child: const Text('Pilih foto'),
+          ),
+          for (final p in ArchysAvatarPreset.presets)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'preset:${p.key}'),
+              child: Text('Warna ${p.label}'),
+            ),
+          if (user.picture.trim().isNotEmpty)
+            CupertinoActionSheetAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, 'clear'),
+              child: const Text('Hapus foto'),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Batal'),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    String? nextPicture;
+    if (choice == 'pick_gallery') {
+      final dataUrl =
+          await ref.read(devicePermissionsProvider.notifier).pickProfilePhoto();
+      if (dataUrl == null || dataUrl.isEmpty) {
+        if (!context.mounted) return;
+        showIosCenterHudToast(
+          context,
+          message: 'Tidak ada foto yang dipilih.',
+          icon: CupertinoIcons.photo,
+        );
+        return;
+      }
+      nextPicture = dataUrl;
+    } else if (choice == 'clear') {
+      nextPicture = '';
+    } else if (choice.startsWith('preset:')) {
+      nextPicture = choice;
+    }
+
+    if (nextPicture == null) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(authProvider.notifier).updateProfile(picture: nextPicture);
+      if (!context.mounted) return;
+      showIosCenterHudToast(
+        context,
+        message: nextPicture.isEmpty ? 'Foto profil dihapus' : 'Foto profil diperbarui',
+      );
+    } catch (err) {
+      if (!context.mounted) return;
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editName(BuildContext context, AuthUser user) async {
+    final nextName = await showIosTextInputDialog(
+      context,
+      title: 'Ubah nama',
+      subtitle: 'Teman akan melihat nama ini.',
+      initialValue: user.name,
+      placeholder: 'Masukkan nama kamu',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Simpan',
+      maxLength: 50,
+    );
+    if (nextName == null || !mounted) return;
+    final trimmed = nextName.trim();
+    if (trimmed.isEmpty || trimmed == user.name) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(authProvider.notifier).updateProfile(name: trimmed);
+      if (!context.mounted) return;
+      showIosCenterHudToast(context, message: 'Nama berhasil diperbarui');
+    } catch (err) {
+      if (!context.mounted) return;
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _editUsername(BuildContext context, AuthUser user) async {
+    final chosen = await showChooseUsernameDialog(
+      context,
+      ref,
+      initialUsername: user.username,
+      title: user.username.isEmpty ? 'Pilih username' : 'Ubah username',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Simpan',
+      saveImmediately: true,
+    );
+    if (chosen == null || !context.mounted) return;
+    showIosCenterHudToast(context, message: '@$chosen disimpan');
+  }
+
+  Future<void> _toggleShowStats(bool value) async {
+    try {
+      await ref
+          .read(authProvider.notifier)
+          .updateProfile(showStatsInProfile: value);
+    } catch (err) {
+      if (!mounted) return;
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+    }
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final ok = await showIosHairlineConfirmDialog(
+      context,
+      title: 'Keluar dari akun?',
+      message: 'Kamu bisa masuk lagi kapan saja untuk menyinkronkan pustaka.',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Keluar',
+      destructive: true,
+    );
+    if (ok != true || !mounted) return;
+    await ref.read(authProvider.notifier).signOut();
+    if (context.mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final ok = await showIosHairlineConfirmDialog(
+      context,
+      title: 'Hapus akun?',
+      message:
+          'Akun, username, dan cadangan awanmu di ${AppConfig.appName} akan dihapus permanen.',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Hapus',
+      destructive: true,
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(authProvider.notifier).deleteAccount();
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
+    } catch (err) {
+      if (!context.mounted) return;
+      setState(() => _busy = false);
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(authProvider);
-    final library = ref.watch(libraryProvider);
     final user = auth.user;
     final ink = AppColors.inkOf(context);
     final sub = AppColors.subOf(context);
-    final card = AppColors.cardOf(context);
-    final border = AppColors.borderOf(context);
+    final isDark = AppColors.isDark(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil')),
       body: SubscreenMiniPlayerLayer(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 132),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: border),
-            ),
-            child: Column(
-              children: [
-                CircleAvatar(
-                  radius: 36,
-                  backgroundColor: AppColors.horizonBlue,
-                  child: Text(
-                    user?.initials ?? 'L',
-                    style: const TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+          padding: EdgeInsets.fromLTRB(
+            18,
+            14,
+            18,
+            MediaQuery.of(context).padding.bottom + 148,
+          ),
+          children: [
+            if (!auth.isSignedInGoogle || user == null)
+              LiquidGlassCard(
+                radius: 22,
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  children: [
+                    ArchysUserAvatar(
+                      name: user?.name ?? AppConfig.appName,
+                      picture: user?.picture ?? '',
+                      size: 86,
+                      showArchysBadge: true,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  user?.name ?? 'Pendengar Tamu',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  auth.isSignedInGoogle ? (user?.email ?? 'Google Sync Aktif') : 'Profil Perangkat Lokal',
-                  style: TextStyle(color: sub),
-                ),
-                const SizedBox(height: 16),
-                if (auth.isSignedInGoogle)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: auth.isSyncing
-                              ? null
-                              : () => ref.read(libraryProvider.notifier).syncWithCloud(),
-                          icon: const Icon(Icons.sync_rounded),
-                          label: Text(auth.isSyncing ? 'Menyinkron...' : 'Sinkron sekarang'),
-                        ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Masuk ke ${AppConfig.appName}',
+                      style: TextStyle(
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                        color: ink,
                       ),
-                      const SizedBox(width: 10),
-                      OutlinedButton(
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Masuk agar bisa memakai username, mencadangkan pustaka, sinkron dengan ${AppConfig.appName} PC, dan bergabung di Dengar Bersama.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: sub, height: 1.4),
+                    ),
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
                         onPressed: () async {
-                          await ref.read(authProvider.notifier).signOut();
-                          if (context.mounted) Navigator.of(context).pop();
+                          final ok = await showArchysAuthGateSheet(context, ref);
+                          if (ok && context.mounted) {
+                            await ensureSignedInWithUsernameGate(context, ref);
+                          }
                         },
-                        child: const Text('Keluar'),
+                        child: const Text('Masuk dengan Google'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const YouTubeMusicLoginScreen(),
+                          ),
+                        ),
+                        child: const Text('Hubungkan YouTube Music'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              Center(
+                child: Column(
+                  children: [
+                    Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        ArchysUserAvatar(
+                          name: user.name,
+                          picture: user.picture,
+                          size: 92,
+                        ),
+                        if (_busy)
+                          Container(
+                            width: 92,
+                            height: 92,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withAlpha(90),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: CupertinoActivityIndicator(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      user.name,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        color: ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      user.handle.isNotEmpty ? user.handle : 'Belum ada username',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: user.handle.isNotEmpty ? sub : AppColors.iosRed,
+                      ),
+                    ),
+                    if (user.email.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        user.email,
+                        style: TextStyle(fontSize: 14, color: sub),
                       ),
                     ],
-                  )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const YouTubeMusicLoginScreen(),
+                    const SizedBox(height: 14),
+                    GestureDetector(
+                      onTap: _busy ? null : () => _openPhotoOptions(context, user),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withAlpha(22)
+                              : const Color(0xFFEBECEF),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppColors.hairlineOf(context),
+                            width: 0.7,
+                          ),
+                        ),
+                        child: Text(
+                          'Ubah foto',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: ink,
+                          ),
                         ),
                       ),
-                      icon: const YouTubeMusicLogoIcon(size: 20),
-                      label: const Text('Masuk dengan YouTube Music'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              IosGroupedListCard(
+                radius: 20,
+                dividerIndent: 18,
+                children: [
+                  InkWell(
+                    onTap: () => _editName(context, user),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Ubah nama',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 17,
+                            color: sub.withAlpha(180),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: border),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _statBadge('Disukai', '${library.likedSongs.length}', ink, sub),
-                _statBadge('Playlist', '${library.playlists.length}', ink, sub),
-                _statBadge('Diunduh', '${library.downloadedTracks.length}', ink, sub),
-              ],
-            ),
-          ),
-        ],
+                  InkWell(
+                    onTap: () => _editUsername(context, user),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              user.username.isEmpty
+                                  ? 'Pilih username'
+                                  : 'Ubah username',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          if (user.username.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Text(
+                                '@${user.username}',
+                                style: TextStyle(fontSize: 14, color: sub),
+                              ),
+                            ),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 17,
+                            color: sub.withAlpha(180),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              IosGroupedListCard(
+                radius: 20,
+                dividerIndent: 18,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Tampilkan statistik di profil',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                        CupertinoSwitch(
+                          value: user.showStatsInProfile,
+                          activeTrackColor:
+                              isDark ? Colors.white : const Color(0xFF101216),
+                          thumbColor: isDark ? Colors.black : Colors.white,
+                          onChanged: _toggleShowStats,
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => showPublicProfileSheet(context, ref),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 16,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Lihat profil publik',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 17,
+                            color: sub.withAlpha(180),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              IosGroupedListCard(
+                radius: 20,
+                dividerIndent: 0,
+                children: [
+                  InkWell(
+                    onTap: () => _confirmSignOut(context),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Center(
+                        child: Text(
+                          'Keluar',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.iosRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _confirmDeleteAccount(context),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Center(
+                        child: Text(
+                          'Hapus akun',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.iosRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
-      ),
-    );
-  }
-
-  Widget _statBadge(String label, String value, Color ink, Color sub) {
-    return Column(
-      children: [
-        Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
-        Text(label, style: TextStyle(fontSize: 12.5, color: sub)),
-      ],
     );
   }
 }
@@ -2184,268 +2593,2629 @@ class _StatsRecapScreenState extends ConsumerState<StatsRecapScreen> {
 }
 
 // ---------------------------------------------------------------------------
-// LISTEN TOGETHER SCREEN ("Dengar bersama")
+// LISTEN TOGETHER SCREEN ("Dengar bersama" & "Obrolan umum")
 // ---------------------------------------------------------------------------
 class ListenTogetherScreen extends ConsumerStatefulWidget {
-  const ListenTogetherScreen({super.key});
+  final String? initialRoomCode;
+  const ListenTogetherScreen({super.key, this.initialRoomCode});
 
   @override
-  ConsumerState<ListenTogetherScreen> createState() => _ListenTogetherScreenState();
+  ConsumerState<ListenTogetherScreen> createState() =>
+      _ListenTogetherScreenState();
 }
 
 class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
-  final TextEditingController _userCtrl = TextEditingController();
-  final TextEditingController _codeCtrl = TextEditingController();
+  static const String _blockedPrefsKey = 'blocked_chat_usernames_v1';
 
+  int _tabIndex = 0; // 0 = Ruang, 1 = Obrolan umum
   ListenTogetherRoom? _room;
+  String _hostToken = '';
   bool _isHost = false;
   bool _busy = false;
+  bool _lobbyLoading = true;
   bool _pollInFlight = false;
-  String? _statusMsg;
+  bool _roomChatExpanded = true;
+  int _onlineCount = 1;
+
+  List<ListenTogetherRoom> _publicRooms = const [];
+  List<GlobalChatMessage> _globalMessages = const [];
+  Set<String> _blockedUsernames = <String>{};
+  GlobalChatReply? _replyTarget;
+
+  final TextEditingController _chatCtrl = TextEditingController();
+  final ScrollController _globalScrollCtrl = ScrollController();
   Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
-    final name = ref.read(authProvider).user?.name ?? 'Pendengar';
-    _userCtrl.text = name;
+    _loadBlockedUsers();
+    _refreshLobbyAndChat();
+    _startPolling();
+    final initCode = widget.initialRoomCode?.trim().toUpperCase() ?? '';
+    if (initCode.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _joinRoomWithGate(initCode);
+      });
+    }
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
-    _userCtrl.dispose();
-    _codeCtrl.dispose();
+    _chatCtrl.dispose();
+    _globalScrollCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _connectOrHost() async {
-    final code = _codeCtrl.text.trim().toUpperCase();
-    final name = _userCtrl.text.trim().isEmpty ? 'Pendengar' : _userCtrl.text.trim();
-    setState(() {
-      _busy = true;
-      _statusMsg = null;
-    });
-    try {
-      final api = ref.read(apiClientProvider);
-      if (code.isNotEmpty) {
-        final joined = await api.joinListenTogetherRoom(code, name);
-        _startPolling(joined.roomCode);
-        setState(() {
-          _room = joined;
-          _isHost = false;
-          _busy = false;
-          _statusMsg = 'Terhubung ke ruangan ${joined.roomCode}';
-        });
-      } else {
-        final created = await api.createListenTogetherRoom(name);
-        _codeCtrl.text = created.roomCode;
-        _startPolling(created.roomCode);
-        setState(() {
-          _room = created;
-          _isHost = true;
-          _busy = false;
-          _statusMsg = 'Ruangan aktif: ${created.roomCode}';
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _busy = false;
-        _statusMsg = e is MusicApiException ? e.message : e.toString();
-      });
-    }
+  String _activeHostToken(ListenTogetherRoom room) =>
+      _hostToken.isNotEmpty ? _hostToken : room.hostToken;
+
+  void _setRoomPreservingHostToken(ListenTogetherRoom next) {
+    final effectiveToken =
+        next.hostToken.isNotEmpty ? next.hostToken : _hostToken;
+    _hostToken = effectiveToken;
+    _room = effectiveToken == next.hostToken
+        ? next
+        : ListenTogetherRoom(
+            roomCode: next.roomCode,
+            name: next.name,
+            hostToken: effectiveToken,
+            hostId: next.hostId,
+            hostName: next.hostName,
+            hostUsername: next.hostUsername,
+            isPublic: next.isPublic,
+            allowAllControl: next.allowAllControl,
+            allowRequests: next.allowRequests,
+            memberCount: next.memberCount,
+            members: next.members,
+            memberProfiles: next.memberProfiles,
+            currentTrack: next.currentTrack,
+            queue: next.queue,
+            requests: next.requests,
+            messages: next.messages,
+            isPlaying: next.isPlaying,
+            positionMs: next.positionMs,
+            updatedAtMs: next.updatedAtMs,
+          );
   }
 
-  void _startPolling(String code) {
+  void _loadBlockedUsers() {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final raw = prefs.getStringList(_blockedPrefsKey) ?? const [];
+    _blockedUsernames = raw.map((e) => e.trim().toLowerCase()).toSet();
+  }
+
+  Future<void> _blockUsername(String username, String displayName) async {
+    final clean = username.trim().toLowerCase();
+    if (clean.isEmpty) return;
+    final next = {..._blockedUsernames, clean};
+    await ref
+        .read(sharedPreferencesProvider)
+        .setStringList(_blockedPrefsKey, next.toList());
+    if (!mounted) return;
+    setState(() => _blockedUsernames = next);
+    showIosCenterHudToast(
+      context,
+      message: '@$clean diblokir',
+      icon: CupertinoIcons.eye_slash,
+    );
+  }
+
+  void _startPolling() {
     _pollTimer?.cancel();
-    _pollInFlight = false;
     _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
       if (_pollInFlight || !mounted) return;
       _pollInFlight = true;
       try {
-        final api = ref.read(apiClientProvider);
-        if (_isHost && _room != null) {
-          final p = ref.read(playerProvider);
-          await api.syncListenTogetherRoom(
-            roomCode: code,
-            hostToken: _room!.hostToken,
-            track: p.currentTrack,
-            isPlaying: p.isPlaying,
-            positionMs: p.position.inMilliseconds,
-          );
+        if (_room != null) {
+          await _pollActiveRoom();
+        } else {
+          await _refreshLobbyAndChat(silent: true);
         }
-        final latest = await api.getListenTogetherState(code);
-        if (!mounted) return;
-        setState(() => _room = latest);
-        if (!_isHost && latest.currentTrack != null) {
-          final p = ref.read(playerProvider);
-          final notifier = ref.read(playerProvider.notifier);
-          final cur = p.currentTrack;
-          if (cur?.id != latest.currentTrack!.id) {
-            await notifier.playTrack(
-              latest.currentTrack!,
-              contextName: 'Dengar bersama · ${latest.roomCode}',
-            );
-          } else if (!p.isBuffering && p.errorMessage == null) {
-            if (latest.isPlaying != p.isPlaying) {
-              await notifier.togglePlayPause();
-            }
-            final driftMs = (p.position.inMilliseconds - latest.positionMs).abs();
-            if (driftMs > 3000 && latest.positionMs >= 0) {
-              await notifier.seek(Duration(milliseconds: latest.positionMs));
-            }
-          }
-        }
-      } catch (_) {
       } finally {
         _pollInFlight = false;
       }
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _refreshLobbyAndChat({bool silent = false}) async {
+    final api = ref.read(apiClientProvider);
+    final clientId = ref.read(settingsProvider).installClientId;
+    final token = ref.read(authProvider).sessionToken;
+    try {
+      final roomsFuture =
+          api.listListenTogetherRooms(clientId: clientId, token: token);
+      final chatFuture = api.getGlobalChat(clientId: clientId, token: token);
+      final roomsRes = await roomsFuture;
+      final chatRes = await chatFuture;
+      if (!mounted) return;
+      setState(() {
+        _publicRooms = roomsRes.rooms;
+        _globalMessages = chatRes.messages;
+        _onlineCount = roomsRes.onlineCount > chatRes.onlineCount
+            ? roomsRes.onlineCount
+            : (chatRes.onlineCount > 0 ? chatRes.onlineCount : 1);
+        _lobbyLoading = false;
+      });
+    } catch (_) {
+      if (mounted && !silent) setState(() => _lobbyLoading = false);
+    }
+  }
+
+  Future<void> _pollActiveRoom() async {
+    final room = _room;
+    if (room == null) return;
+    final api = ref.read(apiClientProvider);
+    final token = ref.read(authProvider).sessionToken;
+    try {
+      final canControl = _isHost || room.allowAllControl;
+      if (canControl) {
+        final p = ref.read(playerProvider);
+        if (p.currentTrack != null &&
+            (_isHost || p.currentTrack?.id != room.currentTrack?.id)) {
+          await api.syncListenTogetherRoom(
+            roomCode: room.roomCode,
+            hostToken: _activeHostToken(room),
+            track: p.currentTrack,
+            isPlaying: p.isPlaying,
+            positionMs: p.position.inMilliseconds,
+            token: token,
+          );
+        }
+      }
+      final latest = await api.getListenTogetherState(
+        room.roomCode,
+        token: token,
+      );
+      if (!mounted) return;
+      setState(() => _setRoomPreservingHostToken(latest));
+
+      if (!_isHost && latest.currentTrack != null) {
+        final p = ref.read(playerProvider);
+        final notifier = ref.read(playerProvider.notifier);
+        if (p.currentTrack?.id != latest.currentTrack!.id) {
+          await notifier.playTrack(
+            latest.currentTrack!,
+            contextName: latest.effectiveName,
+          );
+        } else if (!p.isBuffering && p.errorMessage == null) {
+          if (latest.isPlaying != p.isPlaying) {
+            await notifier.togglePlayPause();
+          }
+          final drift = (p.position.inMilliseconds - latest.positionMs).abs();
+          if (drift > 3500 && latest.positionMs >= 0) {
+            await notifier.seek(Duration(milliseconds: latest.positionMs));
+          }
+        }
+      }
+    } catch (err) {
+      if (!mounted) return;
+      if (err is MusicApiException && err.statusCode == 404) {
+        setState(() {
+          _room = null;
+          _hostToken = '';
+          _isHost = false;
+        });
+        showIosCenterHudToast(
+          context,
+          message: 'Ruang telah berakhir.',
+          icon: CupertinoIcons.info_circle,
+        );
+        unawaited(_refreshLobbyAndChat());
+      }
+    }
+  }
+
+  String _extractRoomCode(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty) return '';
+    final uri = Uri.tryParse(cleaned);
+    if (uri != null && uri.queryParameters.containsKey('code')) {
+      return (uri.queryParameters['code'] ?? '').trim().toUpperCase();
+    }
+    return cleaned.toUpperCase();
+  }
+
+  Future<void> _showCreateRoomSheet() async {
+    final ok = await ensureSignedInWithUsernameGate(context, ref);
+    if (!ok || !mounted) return;
+
+    final user = ref.read(authProvider).user;
+    final nameCtrl = TextEditingController(
+      text: 'Ruang ${user?.name ?? 'Kamu'}',
+    );
+    var isPublic = true;
+    var allowAllControl = false;
+    var allowRequests = true;
+    var submitting = false;
+
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.72,
+      builder: (sctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final ink = AppColors.inkOf(ctx);
+            final isDark = AppColors.isDark(ctx);
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Buat ruang',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: nameCtrl,
+                    maxLength: 40,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama ruang',
+                      counterText: '',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  IosGroupedListCard(
+                    radius: 18,
+                    dividerIndent: 16,
+                    children: [
+                      _roomSwitchRow(
+                        ctx,
+                        label: 'Tampilkan di Ruang aktif',
+                        value: isPublic,
+                        onChanged: (v) => setSheet(() => isPublic = v),
+                      ),
+                      _roomSwitchRow(
+                        ctx,
+                        label: 'Semua boleh mengatur musik',
+                        value: allowAllControl,
+                        onChanged: (v) => setSheet(() => allowAllControl = v),
+                      ),
+                      _roomSwitchRow(
+                        ctx,
+                        label: 'Anggota boleh minta lagu',
+                        value: allowRequests,
+                        onChanged: (v) => setSheet(() => allowRequests = v),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            isDark ? Colors.white : const Color(0xFF101216),
+                        foregroundColor:
+                            isDark ? const Color(0xFF101216) : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              setSheet(() => submitting = true);
+                              try {
+                                final auth = ref.read(authProvider);
+                                final p = ref.read(playerProvider);
+                                final created = await ref
+                                    .read(apiClientProvider)
+                                    .createListenTogetherRoom(
+                                      auth.user?.name ?? 'Pendengar',
+                                      name: nameCtrl.text.trim(),
+                                      hostUsername: auth.user?.username ?? '',
+                                      isPublic: isPublic,
+                                      allowAllControl: allowAllControl,
+                                      allowRequests: allowRequests,
+                                      track: p.currentTrack,
+                                      isPlaying: p.isPlaying,
+                                      positionMs: p.position.inMilliseconds,
+                                      token: auth.sessionToken,
+                                    );
+                                if (!ctx.mounted) return;
+                                Navigator.pop(ctx);
+                                if (!mounted) return;
+                                setState(() {
+                                  _hostToken = created.hostToken;
+                                  _setRoomPreservingHostToken(created);
+                                  _isHost = true;
+                                  _roomChatExpanded = true;
+                                });
+                              } catch (err) {
+                                if (!ctx.mounted) return;
+                                setSheet(() => submitting = false);
+                                showIosCenterHudToast(
+                                  ctx,
+                                  message: err.toString(),
+                                  icon: CupertinoIcons.exclamationmark_circle,
+                                );
+                              }
+                            },
+                      child: submitting
+                          ? CupertinoActivityIndicator(
+                              color: isDark ? Colors.black : Colors.white,
+                            )
+                          : const Text(
+                              'Buat',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    nameCtrl.dispose();
+  }
+
+  Widget _roomSwitchRow(
+    BuildContext context, {
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    final ink = AppColors.inkOf(context);
+    final isDark = AppColors.isDark(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: ink,
+              ),
+            ),
+          ),
+          CupertinoSwitch(
+            value: value,
+            activeTrackColor: isDark ? Colors.white : const Color(0xFF101216),
+            thumbColor: isDark ? Colors.black : Colors.white,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showJoinByCodeDialog() async {
+    final codeCtrl = TextEditingController();
     final isDark = AppColors.isDark(context);
     final ink = AppColors.inkOf(context);
     final sub = AppColors.subOf(context);
-    final connected = _room != null;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dengar bersama')),
-      body: SubscreenMiniPlayerLayer(
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(context).padding.bottom + 156,
-          ),
-        children: [
-          LiquidGlassCard(
-            radius: 24,
-            chromaticAccent: connected ? AppColors.horizonBlue : null,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.groups_rounded,
-                  size: 56,
-                  color: connected ? AppColors.horizonBlue : ink,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Dengar bersama',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  connected ? 'Terhubung · ${_room!.roomCode} (${_room!.members.length} anggota)' : 'Terputus · Musik lokal tetap aktif',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: connected ? AppColors.horizonBlue : sub,
+    final rawInput = await showArchysGlassDialog<String>(
+      context: context,
+      title: const Text('Gabung dengan kode', textAlign: TextAlign.center),
+      content: StatefulBuilder(
+        builder: (dctx, setDialog) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Masukkan kode ruang 6 huruf atau tautan undangan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13.5, color: sub),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: codeCtrl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                hintText: 'Kode atau tautan',
+                suffixIcon: codeCtrl.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(CupertinoIcons.clear_circled_solid, size: 18),
+                        onPressed: () {
+                          codeCtrl.clear();
+                          setDialog(() {});
+                        },
+                      ),
+              ),
+              onChanged: (_) => setDialog(() {}),
+              onSubmitted: (val) {
+                if (val.trim().isNotEmpty) Navigator.pop(dctx, val.trim());
+              },
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: ink,
+                  side: BorderSide(color: AppColors.hairlineOf(context)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: isDark ? Colors.white : const Color(0xFF111315),
-                      foregroundColor: isDark ? Colors.black : Colors.white,
+                onPressed: () async {
+                  final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                  final extracted = _extractRoomCode(clip?.text ?? '');
+                  if (extracted.isNotEmpty) {
+                    codeCtrl.text = extracted;
+                    setDialog(() {});
+                    if (dctx.mounted) Navigator.pop(dctx, extracted);
+                  } else if (dctx.mounted) {
+                    showIosCenterHudToast(
+                      dctx,
+                      message: 'Salin tautan atau kode QR ruang ke papan klip lalu ketuk Pindai QR.',
+                      icon: CupertinoIcons.qrcode,
+                    );
+                  }
+                },
+                icon: Icon(
+                  CupertinoIcons.qrcode_viewfinder,
+                  size: 18,
+                  color: isDark ? Colors.white : const Color(0xFF101216),
+                ),
+                label: const Text('Pindai QR'),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actionsBuilder: (dctx) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dctx),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final val = codeCtrl.text.trim();
+            if (val.isNotEmpty) Navigator.pop(dctx, val);
+          },
+          child: const Text('Gabung'),
+        ),
+      ],
+    );
+    codeCtrl.dispose();
+    if (rawInput == null || !mounted) return;
+    final code = _extractRoomCode(rawInput);
+    if (code.isEmpty) return;
+    await _joinRoomWithGate(code);
+  }
+
+  Future<void> _confirmAndJoinPublicRoom(ListenTogetherRoom target) async {
+    final ok = await showIosHairlineConfirmDialog(
+      context,
+      title: 'Gabung ke ruang ${target.effectiveName}?',
+      message: 'Musik di ponsel kamu akan mengikuti ruang ini.',
+      cancelLabel: 'Batal',
+      confirmLabel: 'Gabung',
+    );
+    if (ok != true || !mounted) return;
+    await _joinRoomWithGate(target.roomCode);
+  }
+
+  Future<void> _joinRoomWithGate(String code) async {
+    final ok = await ensureSignedInWithUsernameGate(context, ref);
+    if (!ok || !mounted) return;
+    final auth = ref.read(authProvider);
+    setState(() => _busy = true);
+    try {
+      final joined = await ref.read(apiClientProvider).joinListenTogetherRoom(
+            code,
+            auth.user?.name ?? 'Pendengar',
+            username: auth.user?.username ?? '',
+            token: auth.sessionToken,
+          );
+      if (!mounted) return;
+      setState(() {
+        _isHost =
+            joined.hostId.isNotEmpty && joined.hostId == auth.user?.id;
+        if (!_isHost) {
+          _hostToken = '';
+        } else if (joined.hostToken.isNotEmpty) {
+          _hostToken = joined.hostToken;
+        }
+        _setRoomPreservingHostToken(joined);
+        _busy = false;
+        _roomChatExpanded = true;
+      });
+      if (!_isHost && joined.currentTrack != null) {
+        unawaited(
+          ref.read(playerProvider.notifier).playTrack(
+                joined.currentTrack!,
+                contextName: joined.effectiveName,
+              ),
+        );
+      }
+    } catch (err) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+    }
+  }
+
+  Future<void> _leaveOrEndRoom({required bool endForAll}) async {
+    final room = _room;
+    if (room == null) return;
+    final token = ref.read(authProvider).sessionToken;
+    final name = ref.read(authProvider).user?.name;
+    try {
+      final api = ref.read(apiClientProvider);
+      if (endForAll && _isHost) {
+        await api.endListenTogetherRoom(
+          roomCode: room.roomCode,
+          hostToken: _activeHostToken(room),
+          token: token,
+        );
+      } else {
+        await api.leaveListenTogetherRoom(
+          roomCode: room.roomCode,
+          memberName: name,
+          token: token,
+        );
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _room = null;
+      _hostToken = '';
+      _isHost = false;
+    });
+    unawaited(_refreshLobbyAndChat());
+  }
+
+  Future<void> _openRoomOptionsSheet() async {
+    final room = _room;
+    if (room == null) return;
+    final choice = await showCupertinoModalPopup<String>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        actions: [
+          if (_isHost) ...[
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'rename'),
+              child: const Text('Nama ruang'),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'toggle_public'),
+              child: Text(
+                room.isPublic
+                    ? 'Sembunyikan dari Ruang aktif'
+                    : 'Tampilkan di Ruang aktif',
+              ),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'toggle_control'),
+              child: Text(
+                room.allowAllControl
+                    ? 'Hanya host yang mengatur musik'
+                    : 'Semua boleh mengatur musik',
+              ),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'toggle_requests'),
+              child: Text(
+                room.allowRequests
+                    ? 'Nonaktifkan permintaan lagu'
+                    : 'Anggota boleh minta lagu',
+              ),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'kick'),
+              child: const Text('Keluarkan anggota'),
+            ),
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, 'regen'),
+              child: const Text('Ganti kode'),
+            ),
+            CupertinoActionSheetAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, 'end'),
+              child: const Text('Akhiri ruang'),
+            ),
+          ],
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(ctx, 'copy_code'),
+            child: Text('Salin kode (${room.roomCode})'),
+          ),
+          CupertinoActionSheetAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, 'leave'),
+            child: const Text('Keluar'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          isDefaultAction: true,
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Batal'),
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final api = ref.read(apiClientProvider);
+    final token = ref.read(authProvider).sessionToken;
+
+    try {
+      switch (choice) {
+        case 'rename':
+          final next = await showIosTextInputDialog(
+            context,
+            title: 'Nama ruang',
+            initialValue: room.effectiveName,
+            placeholder: 'Masukkan nama ruang',
+          );
+          if (next != null && next.trim().isNotEmpty) {
+            final updated = await api.updateListenTogetherSettings(
+              roomCode: room.roomCode,
+              hostToken: _activeHostToken(room),
+              name: next.trim(),
+              token: token,
+            );
+            if (mounted) {
+              setState(() => _setRoomPreservingHostToken(updated));
+            }
+          }
+          break;
+        case 'toggle_public':
+          final updated = await api.updateListenTogetherSettings(
+            roomCode: room.roomCode,
+            hostToken: _activeHostToken(room),
+            isPublic: !room.isPublic,
+            token: token,
+          );
+          if (mounted) {
+            setState(() => _setRoomPreservingHostToken(updated));
+          }
+          break;
+        case 'toggle_control':
+          final updated = await api.updateListenTogetherSettings(
+            roomCode: room.roomCode,
+            hostToken: _activeHostToken(room),
+            allowAllControl: !room.allowAllControl,
+            token: token,
+          );
+          if (mounted) {
+            setState(() => _setRoomPreservingHostToken(updated));
+          }
+          break;
+        case 'toggle_requests':
+          final updated = await api.updateListenTogetherSettings(
+            roomCode: room.roomCode,
+            hostToken: _activeHostToken(room),
+            allowRequests: !room.allowRequests,
+            token: token,
+          );
+          if (mounted) {
+            setState(() => _setRoomPreservingHostToken(updated));
+          }
+          break;
+        case 'kick':
+          await _showKickMemberSheet(room);
+          break;
+        case 'regen':
+          final updated = await api.regenerateListenTogetherCode(
+            roomCode: room.roomCode,
+            hostToken: _activeHostToken(room),
+            token: token,
+          );
+          if (mounted) {
+            setState(() => _setRoomPreservingHostToken(updated));
+            showIosCenterHudToast(
+              context,
+              message: 'Kode baru: ${updated.roomCode}',
+            );
+          }
+          break;
+        case 'copy_code':
+          await Clipboard.setData(ClipboardData(text: room.roomCode));
+          if (mounted) {
+            showIosCenterHudToast(
+              context,
+              message: 'Kode ruang disalin',
+              icon: CupertinoIcons.doc_on_doc,
+            );
+          }
+          break;
+        case 'end':
+          await _leaveOrEndRoom(endForAll: true);
+          break;
+        case 'leave':
+          await _leaveOrEndRoom(endForAll: false);
+          break;
+      }
+    } catch (err) {
+      if (mounted) {
+        showIosCenterHudToast(
+          context,
+          message: err.toString(),
+          icon: CupertinoIcons.exclamationmark_circle,
+        );
+      }
+    }
+  }
+
+  Future<void> _showKickMemberSheet(ListenTogetherRoom room) async {
+    final others = room.memberProfiles.where((m) => !m.isHost).toList();
+    if (others.isEmpty) {
+      showIosCenterHudToast(
+        context,
+        message: 'Belum ada anggota lain.',
+        icon: CupertinoIcons.person_2,
+      );
+      return;
+    }
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.55,
+      builder: (ctx) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+        children: [
+          Text(
+            'Keluarkan anggota',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.inkOf(ctx),
+            ),
+          ),
+          const SizedBox(height: 12),
+          IosGroupedListCard(
+            radius: 18,
+            dividerIndent: 62,
+            children: [
+              for (final m in others)
+                ListTile(
+                  leading: ArchysUserAvatar(
+                    name: m.name,
+                    picture: m.picture,
+                    size: 40,
+                  ),
+                  title: Text(m.name),
+                  subtitle:
+                      m.username.isNotEmpty ? Text('@${m.username}') : null,
+                  trailing: TextButton(
+                    onPressed: () async {
+                      final updated = await ref
+                          .read(apiClientProvider)
+                          .kickListenTogetherMember(
+                            roomCode: room.roomCode,
+                            hostToken: _activeHostToken(room),
+                            memberId: m.id,
+                            memberName: m.name,
+                            token: ref.read(authProvider).sessionToken,
+                          );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) {
+                        setState(() => _setRoomPreservingHostToken(updated));
+                      }
+                    },
+                    child: const Text(
+                      'Keluarkan',
+                      style: TextStyle(color: AppColors.iosRed),
                     ),
-                    onPressed: _busy
-                        ? null
-                        : () {
-                            if (connected) {
-                              _pollTimer?.cancel();
-                              setState(() {
-                                _room = null;
-                                _isHost = false;
-                                _statusMsg = null;
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openTrackPickerSheet({required bool asRequest}) async {
+    final room = _room;
+    if (room == null) return;
+    final queryCtrl = TextEditingController();
+    var results = ref.read(libraryProvider).recentlyPlayed.take(15).toList();
+    var searching = false;
+
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.85,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (sctx, setSheet) {
+            final ink = AppColors.inkOf(sctx);
+            final sub = AppColors.subOf(sctx);
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+                  child: Column(
+                    children: [
+                      Text(
+                        asRequest ? 'Minta lagu ke host' : 'Tambah lagu ke ruang',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: ink,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: queryCtrl,
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Cari judul lagu atau artis...',
+                          prefixIcon: const Icon(CupertinoIcons.search),
+                          suffixIcon: queryCtrl.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  icon: const Icon(CupertinoIcons.clear_circled),
+                                  onPressed: () {
+                                    queryCtrl.clear();
+                                    setSheet(() {});
+                                  },
+                                ),
+                        ),
+                        onSubmitted: (q) async {
+                          if (q.trim().isEmpty) return;
+                          setSheet(() => searching = true);
+                          try {
+                            final res = await ref
+                                .read(apiClientProvider)
+                                .search(q.trim(), filter: 'songs');
+                            final found = res.results
+                                .where((e) => e.id.isNotEmpty)
+                                .toList();
+                            if (sctx.mounted) {
+                              setSheet(() {
+                                results = found;
+                                searching = false;
                               });
-                            } else {
-                              _connectOrHost();
+                            }
+                          } catch (_) {
+                            if (sctx.mounted) setSheet(() => searching = false);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                if (searching)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CupertinoActivityIndicator(),
+                  )
+                else
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                      itemCount: results.length,
+                      itemBuilder: (_, i) {
+                        final track = results[i];
+                        return ListTile(
+                          leading: ArtworkImage(
+                            url: track.bestThumbUrl(size: 160),
+                            size: 46,
+                            radius: 10,
+                          ),
+                          title: Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: ink,
+                            ),
+                          ),
+                          subtitle: Text(
+                            track.displayArtist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: sub),
+                          ),
+                          trailing: Icon(
+                            CupertinoIcons.plus_circle_fill,
+                            color: ink,
+                          ),
+                          onTap: () async {
+                            final api = ref.read(apiClientProvider);
+                            final token = ref.read(authProvider).sessionToken;
+                            try {
+                              ListenTogetherRoom updated;
+                              if (asRequest) {
+                                updated = await api.requestListenTogetherTrack(
+                                  roomCode: room.roomCode,
+                                  action: 'add',
+                                  track: track,
+                                  token: token,
+                                );
+                              } else {
+                                updated = await api.manageListenTogetherQueue(
+                                  roomCode: room.roomCode,
+                                  hostToken: _activeHostToken(room),
+                                  action: 'add',
+                                  track: track,
+                                  token: token,
+                                );
+                                if (updated.currentTrack?.id == track.id &&
+                                    (_isHost || room.allowAllControl)) {
+                                  unawaited(
+                                    ref.read(playerProvider.notifier).playTrack(
+                                          track,
+                                          contextName: room.effectiveName,
+                                        ),
+                                  );
+                                }
+                              }
+                              if (mounted) {
+                                setState(
+                                    () => _setRoomPreservingHostToken(updated));
+                              }
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                showIosCenterHudToast(
+                                  context,
+                                  message: asRequest
+                                      ? 'Permintaan dikirim'
+                                      : 'Ditambahkan ke antrean',
+                                );
+                              }
+                            } catch (err) {
+                              if (ctx.mounted) {
+                                showIosCenterHudToast(
+                                  ctx,
+                                  message: err.toString(),
+                                  icon: CupertinoIcons.exclamationmark_circle,
+                                );
+                              }
                             }
                           },
-                    child: _busy
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: isDark ? Colors.black : Colors.white,
-                            ),
-                          )
-                        : Text(connected ? 'Putuskan' : 'Hubungkan'),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    queryCtrl.dispose();
+  }
+
+  Future<void> _openQueueSheet() async {
+    final room = _room;
+    if (room == null) return;
+    final canControl = _isHost || room.allowAllControl;
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.72,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Berikutnya (${room.queue.length})',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkOf(ctx),
                   ),
                 ),
-                if (connected) ...[
-                  const SizedBox(height: 12),
-                  LiquidGlassTap(
-                    onTap: () {
-                      final code = _room!.roomCode;
-                      Clipboard.setData(ClipboardData(text: code));
-                      HapticFeedback.lightImpact();
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Kode ruang "$code" disalin')),
-                      );
+                const Spacer(),
+                if (canControl)
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openTrackPickerSheet(asRequest: false);
                     },
-                    child: LiquidGlassCapsule(
-                      blurSigma: 0,
+                    icon: const Icon(CupertinoIcons.add, size: 17),
+                    label: const Text('Tambah'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (room.queue.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 34),
+                child: Text(
+                  'Antrean ruang masih kosong.',
+                  style: TextStyle(color: AppColors.subOf(ctx)),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.builder(
+                  itemCount: room.queue.length,
+                  itemBuilder: (_, i) {
+                    final item = room.queue[i];
+                    return ListTile(
+                      leading: ArtworkImage(
+                        url: item.bestThumbUrl(size: 160),
+                        size: 46,
+                        radius: 10,
+                      ),
+                      title: Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        item.displayArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: canControl
+                          ? IconButton(
+                              icon: const Icon(CupertinoIcons.trash, size: 18),
+                              onPressed: () async {
+                                final updated = await ref
+                                    .read(apiClientProvider)
+                                    .manageListenTogetherQueue(
+                                      roomCode: room.roomCode,
+                                      hostToken: _activeHostToken(room),
+                                      action: 'remove',
+                                      index: i,
+                                      token: ref.read(authProvider).sessionToken,
+                                    );
+                                if (mounted) {
+                                  setState(() =>
+                                      _setRoomPreservingHostToken(updated));
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                              },
+                            )
+                          : null,
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openRequestsSheet() async {
+    final room = _room;
+    if (room == null) return;
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.72,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Text(
+                  'Permintaan (${room.requests.length})',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkOf(ctx),
+                  ),
+                ),
+                const Spacer(),
+                if (room.allowRequests)
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openTrackPickerSheet(asRequest: true);
+                    },
+                    icon: const Icon(CupertinoIcons.add, size: 17),
+                    label: const Text('Minta lagu'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (room.requests.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 34),
+                child: Text(
+                  room.allowRequests
+                      ? 'Belum ada permintaan lagu.'
+                      : 'Permintaan lagu sedang dinonaktifkan host.',
+                  style: TextStyle(color: AppColors.subOf(ctx)),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.builder(
+                  itemCount: room.requests.length,
+                  itemBuilder: (_, i) {
+                    final req = room.requests[i];
+                    return ListTile(
+                      leading: ArtworkImage(
+                        url: req.track.bestThumbUrl(size: 160),
+                        size: 46,
+                        radius: 10,
+                      ),
+                      title: Text(
+                        req.track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${req.track.displayArtist} · dari ${req.requestedBy}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: _isHost
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: const Icon(
+                                    CupertinoIcons.check_mark_circled_solid,
+                                    color: Color(0xFF16A34A),
+                                  ),
+                                  onPressed: () async {
+                                    final updated = await ref
+                                        .read(apiClientProvider)
+                                        .requestListenTogetherTrack(
+                                          roomCode: room.roomCode,
+                                          action: 'approve',
+                                          requestId: req.id,
+                                          hostToken: _activeHostToken(room),
+                                          token: ref
+                                              .read(authProvider)
+                                              .sessionToken,
+                                        );
+                                    if (mounted) {
+                                      setState(() =>
+                                          _setRoomPreservingHostToken(updated));
+                                    }
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(
+                                    CupertinoIcons.xmark_circle,
+                                    color: AppColors.iosRed,
+                                  ),
+                                  onPressed: () async {
+                                    final updated = await ref
+                                        .read(apiClientProvider)
+                                        .requestListenTogetherTrack(
+                                          roomCode: room.roomCode,
+                                          action: 'reject',
+                                          requestId: req.id,
+                                          hostToken: _activeHostToken(room),
+                                          token: ref
+                                              .read(authProvider)
+                                              .sessionToken,
+                                        );
+                                    if (mounted) {
+                                      setState(() =>
+                                          _setRoomPreservingHostToken(updated));
+                                    }
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                  },
+                                ),
+                              ],
+                            )
+                          : null,
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openInviteSheet(ListenTogetherRoom room) async {
+    final qrPayload = 'archys://room?code=${room.roomCode}';
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.72,
+      builder: (ctx) {
+        final ink = AppColors.inkOf(ctx);
+        final sub = AppColors.subOf(ctx);
+        final isDark = AppColors.isDark(ctx);
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+          child: Column(
+            children: [
+              Text(
+                'Undang ke ${room.effectiveName}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Bagikan kode atau QR agar teman bisa mendengarkan lagu yang sama.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13.5, color: sub),
+              ),
+              const SizedBox(height: 16),
+              ArchysQrMatrixView(data: qrPayload, size: 168),
+              const SizedBox(height: 14),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.pillOf(ctx),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  room.roomCode,
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 4,
+                    color: ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        isDark ? Colors.white : const Color(0xFF101216),
+                    foregroundColor:
+                        isDark ? const Color(0xFF101216) : Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final auth = ref.read(authProvider);
+                    final token = auth.sessionToken;
+                    if (token == null || token.isEmpty) return;
+                    final currentTrack =
+                        room.currentTrack ?? ref.read(playerProvider).currentTrack;
+                    try {
+                      final res = await ref
+                          .read(apiClientProvider)
+                          .sendGlobalChatMessage(
+                            token: token,
+                            type: 'room_invite',
+                            roomCode: room.roomCode,
+                            roomInvite: GlobalChatRoomInvite(
+                              roomCode: room.roomCode,
+                              roomName: room.effectiveName,
+                              hostUsername: room.hostUsername.isNotEmpty
+                                  ? room.hostUsername
+                                  : (auth.user?.username ?? ''),
+                              trackTitle: currentTrack?.title ?? '',
+                              trackArtist: currentTrack?.displayArtist ?? '',
+                              trackThumb: currentTrack?.bestThumbUrl(size: 160) ?? '',
+                              memberCount: room.memberCount > 0
+                                  ? room.memberCount
+                                  : room.members.length,
+                            ),
+                            clientId:
+                                ref.read(settingsProvider).installClientId,
+                          );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (!mounted) return;
+                      setState(() {
+                        _globalMessages = res.messages;
+                        _onlineCount = res.onlineCount;
+                      });
+                      showIosCenterHudToast(
+                        context,
+                        message: 'Undangan dikirim ke Obrolan umum',
+                      );
+                    } catch (err) {
+                      if (ctx.mounted) {
+                        showIosCenterHudToast(
+                          ctx,
+                          message: err.toString(),
+                          icon: CupertinoIcons.exclamationmark_circle,
+                        );
+                      }
+                    }
+                  },
+                  icon: const Icon(CupertinoIcons.chat_bubble_2_fill, size: 18),
+                  label: const Text('Bagikan ke Obrolan umum'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: room.roomCode),
+                        );
+                        if (!ctx.mounted) return;
+                        showIosCenterHudToast(
+                          ctx,
+                          message: 'Kode ruang disalin',
+                          icon: CupertinoIcons.doc_on_doc,
+                        );
+                      },
+                      icon: const Icon(CupertinoIcons.doc_on_doc, size: 17),
+                      label: const Text('Salin kode'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Share.share(
+                          'Gabung ke ruang Dengar Bersama "${room.effectiveName}" di ${AppConfig.appName} dengan kode ${room.roomCode} ($qrPayload)',
+                        );
+                      },
+                      icon: const Icon(CupertinoIcons.share, size: 17),
+                      label: const Text('Bagikan tautan'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _sendRoomChat() async {
+    final room = _room;
+    final text = _chatCtrl.text.trim();
+    if (room == null || text.isEmpty) return;
+    final ok = await ensureSignedInWithUsernameGate(context, ref);
+    if (!ok || !mounted) return;
+    _chatCtrl.clear();
+    final auth = ref.read(authProvider);
+    try {
+      final msgs = await ref.read(apiClientProvider).sendRoomChatMessage(
+            roomCode: room.roomCode,
+            text: text,
+            senderName: auth.user?.name,
+            token: auth.sessionToken,
+          );
+      if (!mounted) return;
+      setState(() {
+        _room = ListenTogetherRoom(
+          roomCode: room.roomCode,
+          name: room.name,
+          hostToken: room.hostToken,
+          hostId: room.hostId,
+          hostName: room.hostName,
+          hostUsername: room.hostUsername,
+          isPublic: room.isPublic,
+          allowAllControl: room.allowAllControl,
+          allowRequests: room.allowRequests,
+          memberCount: room.memberCount,
+          members: room.members,
+          memberProfiles: room.memberProfiles,
+          currentTrack: room.currentTrack,
+          queue: room.queue,
+          requests: room.requests,
+          messages: msgs,
+          isPlaying: room.isPlaying,
+          positionMs: room.positionMs,
+          updatedAtMs: room.updatedAtMs,
+        );
+      });
+    } catch (err) {
+      if (mounted) {
+        showIosCenterHudToast(
+          context,
+          message: err.toString(),
+          icon: CupertinoIcons.exclamationmark_circle,
+        );
+      }
+    }
+  }
+
+  Future<void> _sendGlobalChat() async {
+    final text = _chatCtrl.text.trim();
+    if (text.isEmpty) return;
+    final ok = await ensureSignedInWithUsernameGate(context, ref);
+    if (!ok || !mounted) return;
+    final auth = ref.read(authProvider);
+    final token = auth.sessionToken ?? '';
+    if (token.isEmpty) return;
+    final reply = _replyTarget;
+    _chatCtrl.clear();
+    setState(() => _replyTarget = null);
+    try {
+      final res = await ref.read(apiClientProvider).sendGlobalChatMessage(
+            token: token,
+            type: 'text',
+            text: text,
+            replyTo: reply,
+            clientId: ref.read(settingsProvider).installClientId,
+          );
+      if (!mounted) return;
+      setState(() {
+        _globalMessages = res.messages;
+        _onlineCount = res.onlineCount;
+      });
+    } catch (err) {
+      if (mounted) {
+        showIosCenterHudToast(
+          context,
+          message: err.toString(),
+          icon: CupertinoIcons.exclamationmark_circle,
+        );
+      }
+    }
+  }
+
+  Future<void> _skipRoomTrack() async {
+    final room = _room;
+    if (room == null) return;
+    final canControl = _isHost || room.allowAllControl;
+    if (!canControl) {
+      showIosCenterHudToast(
+        context,
+        message: 'Hanya host yang mengatur musik.',
+        icon: CupertinoIcons.lock_fill,
+      );
+      return;
+    }
+    try {
+      if (room.queue.isNotEmpty) {
+        final nextTrack = room.queue.first;
+        final updated = await ref
+            .read(apiClientProvider)
+            .manageListenTogetherQueue(
+              roomCode: room.roomCode,
+              hostToken: _activeHostToken(room),
+              action: 'next',
+              token: ref.read(authProvider).sessionToken,
+            );
+        if (mounted) {
+          setState(() => _setRoomPreservingHostToken(updated));
+        }
+        unawaited(
+          ref.read(playerProvider.notifier).playTrack(
+                nextTrack,
+                contextName: room.effectiveName,
+              ),
+        );
+      } else {
+        await ref.read(playerProvider.notifier).skipNext();
+      }
+    } catch (err) {
+      if (mounted) {
+        showIosCenterHudToast(
+          context,
+          message: err.toString(),
+          icon: CupertinoIcons.exclamationmark_circle,
+        );
+      }
+    }
+  }
+
+  void _openGlobalMessageMenu(GlobalChatMessage msg, Widget previewWidget) {
+    final handle = msg.senderUsername.trim().isNotEmpty
+        ? '@${msg.senderUsername.trim()}'
+        : msg.senderName;
+    final me = ref.read(authProvider).user;
+    final isSelf = me != null &&
+        ((msg.senderId.isNotEmpty && msg.senderId == me.id) ||
+            (msg.senderUsername.isNotEmpty &&
+                msg.senderUsername == me.username));
+
+    showBlurredCupertinoContextMenu(
+      context,
+      previewCard: previewWidget,
+      items: [
+        CupertinoMenuItemData(
+          label: 'Balas',
+          icon: CupertinoIcons.arrow_turn_up_left,
+          onTap: () {
+            setState(() {
+              _replyTarget = GlobalChatReply(
+                id: msg.id,
+                senderName: msg.senderName,
+                text: msg.type == 'room_invite'
+                    ? (msg.roomInvite?.roomName ?? 'Undangan Dengar Bersama')
+                    : msg.text,
+              );
+            });
+          },
+        ),
+        CupertinoMenuItemData(
+          label: 'Salin',
+          icon: CupertinoIcons.doc_on_doc,
+          onTap: () {
+            final copyText = msg.type == 'room_invite'
+                ? (msg.roomInvite?.roomCode ?? '')
+                : msg.text;
+            Clipboard.setData(ClipboardData(text: copyText));
+            showIosCenterHudToast(
+              context,
+              message: 'Disalin ke papan klip',
+              icon: CupertinoIcons.doc_on_doc,
+            );
+          },
+        ),
+        CupertinoMenuItemData(
+          label: 'Laporkan',
+          icon: CupertinoIcons.exclamationmark_triangle,
+          onTap: () async {
+            await ref.read(apiClientProvider).reportGlobalChatMessage(
+                  messageId: msg.id,
+                  token: ref.read(authProvider).sessionToken,
+                );
+            if (!mounted) return;
+            showIosCenterHudToast(
+              context,
+              message: 'Pesan dilaporkan',
+              icon: CupertinoIcons.check_mark,
+            );
+          },
+        ),
+        if (!isSelf && msg.senderUsername.trim().isNotEmpty)
+          CupertinoMenuItemData(
+            label: 'Blokir $handle',
+            icon: CupertinoIcons.eye_slash,
+            destructive: true,
+            onTap: () => _blockUsername(msg.senderUsername, msg.senderName),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_room != null) {
+      return _buildActiveRoomScaffold(context, _room!);
+    }
+    return _buildLobbyScaffold(context);
+  }
+
+  Widget _buildLobbyScaffold(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final ink = AppColors.inkOf(context);
+    final sub = AppColors.subOf(context);
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dengar Bersama')),
+      body: SubscreenMiniPlayerLayer(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: CupertinoSlidingSegmentedControl<int>(
+                  groupValue: _tabIndex,
+                  backgroundColor: isDark
+                      ? Colors.white.withAlpha(18)
+                      : const Color(0xFFE7E8EC),
+                  thumbColor: isDark ? const Color(0xFF282C36) : Colors.white,
+                  children: {
+                    0: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Ruang',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                    1: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Obrolan umum',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                    ),
+                  },
+                  onValueChanged: (v) {
+                    if (v != null) {
+                      setState(() => _tabIndex = v);
+                      if (v == 1) unawaited(_refreshLobbyAndChat(silent: true));
+                    }
+                  },
+                ),
+              ),
+            ),
+            Expanded(
+              child: _tabIndex == 0
+                  ? _buildRoomsLobbyTab(context, isDark, ink, sub, bottomInset)
+                  : _buildGlobalChatTab(context, isDark, ink, sub, bottomInset),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRoomsLobbyTab(
+    BuildContext context,
+    bool isDark,
+    Color ink,
+    Color sub,
+    double bottomInset,
+  ) {
+    return RefreshIndicator(
+      onRefresh: () => _refreshLobbyAndChat(),
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(18, 10, 18, bottomInset + 148),
+        children: [
+          SizedBox(
+            height: 52,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    isDark ? Colors.white : const Color(0xFF101216),
+                foregroundColor:
+                    isDark ? const Color(0xFF101216) : Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              onPressed: _busy ? null : _showCreateRoomSheet,
+              icon: const Icon(CupertinoIcons.add, size: 20),
+              label: const Text(
+                'Buat ruang',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: isDark
+                    ? Colors.white.withAlpha(20)
+                    : const Color(0xFFEBECEF),
+                foregroundColor: ink,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              onPressed: _busy ? null : _showJoinByCodeDialog,
+              child: _busy
+                  ? CupertinoActivityIndicator(color: ink)
+                  : const Text(
+                      'Gabung dengan kode',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Text(
+                'Ruang aktif',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '$_onlineCount online',
+                style: TextStyle(fontSize: 13, color: sub),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_lobbyLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: CupertinoActivityIndicator()),
+            )
+          else if (_publicRooms.isEmpty)
+            LiquidGlassCard(
+              radius: 20,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Icon(CupertinoIcons.antenna_radiowaves_left_right,
+                      size: 36, color: sub),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Belum ada ruang publik aktif saat ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Buat ruang baru atau gabung dengan kode temanmu.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: sub),
+                  ),
+                ],
+              ),
+            )
+          else
+            IosGroupedListCard(
+              radius: 20,
+              dividerIndent: 76,
+              children: [
+                for (final r in _publicRooms)
+                  InkWell(
+                    onTap: () => _confirmAndJoinPublicRoom(r),
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 8,
+                        vertical: 12,
                       ),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            CupertinoIcons.doc_on_clipboard,
-                            size: 15,
-                            color: AppColors.horizonBlue,
+                          ArtworkImage(
+                            url: r.currentTrack?.bestThumbUrl(size: 160),
+                            size: 50,
+                            radius: 12,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Salin Kode ${_room!.roomCode}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.horizonBlue,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  r.effectiveName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${r.hostUsername.isNotEmpty ? "@${r.hostUsername}" : r.hostName} · ${r.memberCount > 0 ? r.memberCount : r.members.length} pendengar',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 13, color: sub),
+                                ),
+                              ],
                             ),
+                          ),
+                          Icon(
+                            CupertinoIcons.chevron_forward,
+                            size: 17,
+                            color: sub.withAlpha(180),
                           ),
                         ],
                       ),
                     ),
                   ),
-                ],
-                if (_statusMsg != null) ...[
-                  const SizedBox(height: 12),
-                  Text(_statusMsg!, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: sub)),
-                ],
-                const SizedBox(height: 22),
-                TextField(
-                  controller: _userCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama pengguna',
-                    hintText: 'Masukkan namamu',
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGlobalChatTab(
+    BuildContext context,
+    bool isDark,
+    Color ink,
+    Color sub,
+    double bottomInset,
+  ) {
+    final visible = _globalMessages.where((m) {
+      final uname = m.senderUsername.trim().toLowerCase();
+      return uname.isEmpty || !_blockedUsernames.contains(uname);
+    }).toList();
+    final myId = ref.read(authProvider).user?.id ?? '';
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            '$_onlineCount orang online',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: sub,
+            ),
+          ),
+        ),
+        Expanded(
+          child: visible.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Text(
+                      'Belum ada percakapan di Obrolan umum. Mulai sapa pendengar lain!',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: sub),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _globalScrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  itemCount: visible.length,
+                  itemBuilder: (_, i) {
+                    final msg = visible[i];
+                    final isMine = myId.isNotEmpty && msg.senderId == myId;
+                    return _buildGlobalChatBubble(msg, isMine, isDark, ink, sub);
+                  },
+                ),
+        ),
+        if (_replyTarget != null)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withAlpha(18)
+                  : const Color(0xFFECEEF2),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: ink,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _codeCtrl,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Kode sesi',
-                    hintText: 'Kosongkan untuk buat ruang baru',
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Membalas ${_replyTarget!.senderName}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
+                        ),
+                      ),
+                      Text(
+                        _replyTarget!.text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: sub),
+                      ),
+                    ],
                   ),
+                ),
+                IconButton(
+                  icon: Icon(CupertinoIcons.xmark_circle_fill,
+                      size: 18, color: sub),
+                  onPressed: () => setState(() => _replyTarget = null),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, bottomInset + 92),
+          child: _buildStickyComposer(
+            hint: 'Tulis pesan',
+            onSend: _sendGlobalChat,
+            isDark: isDark,
+            ink: ink,
+            sub: sub,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGlobalChatBubble(
+    GlobalChatMessage msg,
+    bool isMine,
+    bool isDark,
+    Color ink,
+    Color sub,
+  ) {
+    final senderLabel = msg.senderUsername.isNotEmpty
+        ? '@${msg.senderUsername}'
+        : msg.senderName;
+
+    Widget cardBody;
+    if (msg.type == 'room_invite' && msg.roomInvite != null) {
+      final inv = msg.roomInvite!;
+      cardBody = LiquidGlassCard(
+        radius: 20,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  ArtworkImage(
+                    url: inv.trackThumb,
+                    size: 56,
+                    radius: 12,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              CupertinoIcons.dot_radiowaves_left_right,
+                              size: 14,
+                              color: sub,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Dengar Bersama',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: sub,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          inv.roomName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: ink,
+                          ),
+                        ),
+                        if (inv.trackTitle.isNotEmpty)
+                          Text(
+                            '${inv.trackTitle}${inv.trackArtist.isNotEmpty ? " · ${inv.trackArtist}" : ""}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13, color: sub),
+                          ),
+                        Text(
+                          '${inv.hostUsername.isNotEmpty ? "@${inv.hostUsername}" : senderLabel} · ${inv.memberCount} mendengarkan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: sub),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 0.7, thickness: 0.7, color: AppColors.hairlineOf(context)),
+            InkWell(
+              onTap: () => _joinRoomWithGate(inv.roomCode),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Text(
+                    'Gabung',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      cardBody = LiquidGlassCard(
+        radius: 18,
+        tintColor: isMine
+            ? (isDark ? const Color(0xFF232834) : const Color(0xFFE9EBEF))
+            : null,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (msg.replyTo != null) ...[
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withAlpha(14)
+                      : Colors.black.withAlpha(10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      msg.replyTo!.senderName,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                    Text(
+                      msg.replyTo!.text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: sub),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            Text(
+              msg.text,
+              style: TextStyle(fontSize: 15, color: ink, height: 1.35),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment:
+            isMine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          if (!isMine) ...[
+            GestureDetector(
+              onTap: () => showPublicProfileSheet(
+                context,
+                ref,
+                identifier: msg.senderUsername.isNotEmpty
+                    ? msg.senderUsername
+                    : msg.senderId,
+              ),
+              child: ArchysUserAvatar(
+                name: msg.senderName,
+                picture: msg.senderPicture,
+                size: 36,
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Flexible(
+            child: Column(
+              crossAxisAlignment:
+                  isMine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              children: [
+                if (!isMine)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      senderLabel,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: sub,
+                      ),
+                    ),
+                  ),
+                GestureDetector(
+                  onLongPress: () => _openGlobalMessageMenu(
+                    msg,
+                    SizedBox(width: 280, child: cardBody),
+                  ),
+                  child: cardBody,
                 ),
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildActiveRoomScaffold(
+    BuildContext context,
+    ListenTogetherRoom room,
+  ) {
+    final isDark = AppColors.isDark(context);
+    final ink = AppColors.inkOf(context);
+    final sub = AppColors.subOf(context);
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final authUser = ref.read(authProvider).user;
+    final track = room.currentTrack ?? ref.watch(playerProvider).currentTrack;
+
+    final profiles = room.memberProfiles.isNotEmpty
+        ? room.memberProfiles
+        : room.members
+            .map(
+              (m) => ListenTogetherMember(
+                name: m,
+                isHost: m == room.hostName,
+              ),
+            )
+            .toList();
+
+    final canControl = _isHost || room.allowAllControl;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          room.effectiveName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(CupertinoIcons.ellipsis),
+            onPressed: _openRoomOptionsSheet,
+          ),
+        ],
+      ),
+      body: SubscreenMiniPlayerLayer(
+        child: Column(
+          children: [
+            // Now Playing Bar inside room
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
+              child: Row(
+                children: [
+                  if (track != null)
+                    ArtworkImage(
+                      url: track.bestThumbUrl(size: 160),
+                      size: 58,
+                      radius: 14,
+                    )
+                  else
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withAlpha(18)
+                            : const Color(0xFFEBECEF),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        CupertinoIcons.dot_radiowaves_left_right,
+                        size: 26,
+                        color: sub,
+                      ),
+                    ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track?.title ?? 'Belum ada lagu yang di...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: ink,
+                          ),
+                        ),
+                        if (track != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            track.displayArtist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 13.5, color: sub),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                      CupertinoIcons.forward_end_alt_fill,
+                      color: canControl ? ink : sub.withAlpha(110),
+                      size: 26,
+                    ),
+                    onPressed: canControl ? _skipRoomTrack : null,
+                  ),
+                ],
+              ),
+            ),
+            // Control status subtitle
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  canControl
+                      ? 'Kamu yang mengatur musik'
+                      : 'Host mengatur musik',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: sub,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Horizontal member avatars
+            SizedBox(
+              height: 82,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                itemCount: profiles.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (_, i) {
+                  final m = profiles[i];
+                  final isSelf = authUser != null &&
+                      ((m.id.isNotEmpty && m.id == authUser.id) ||
+                          (m.username.isNotEmpty &&
+                              m.username == authUser.username));
+                  return GestureDetector(
+                    onTap: () => showPublicProfileSheet(
+                      context,
+                      ref,
+                      identifier:
+                          m.username.isNotEmpty ? m.username : m.id,
+                    ),
+                    child: SizedBox(
+                      width: 62,
+                      child: Column(
+                        children: [
+                          ArchysUserAvatar(
+                            name: m.name,
+                            picture: m.picture,
+                            size: 52,
+                            showCrown: m.isHost,
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            isSelf ? 'Kamu' : m.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            // 4 circular action buttons
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _roomCircleAction(
+                    context,
+                    icon: CupertinoIcons.list_bullet,
+                    label: 'Berikutnya',
+                    onTap: _openQueueSheet,
+                  ),
+                  _roomCircleAction(
+                    context,
+                    icon: CupertinoIcons.add,
+                    label: 'Tambah lagu',
+                    onTap: () => _openTrackPickerSheet(asRequest: !canControl),
+                  ),
+                  _roomCircleAction(
+                    context,
+                    icon: CupertinoIcons.tray_arrow_down,
+                    label: 'Permintaan',
+                    badge: room.requests.length,
+                    onTap: _openRequestsSheet,
+                  ),
+                  _roomCircleAction(
+                    context,
+                    icon: CupertinoIcons.share,
+                    label: 'Undang',
+                    onTap: () => _openInviteSheet(room),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Divider(
+              height: 0.7,
+              thickness: 0.7,
+              color: AppColors.hairlineOf(context),
+            ),
+            // Collapsible "Obrolan ruang" header
+            InkWell(
+              onTap: () =>
+                  setState(() => _roomChatExpanded = !_roomChatExpanded),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                child: Row(
+                  children: [
+                    Text(
+                      'Obrolan ruang',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                    const Spacer(),
+                    Icon(
+                      _roomChatExpanded
+                          ? CupertinoIcons.chevron_down
+                          : CupertinoIcons.chevron_right,
+                      size: 18,
+                      color: sub,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Room chat list
+            Expanded(
+              child: _roomChatExpanded
+                  ? (room.messages.isEmpty
+                      ? Center(
+                          child: Icon(
+                            CupertinoIcons.headphones,
+                            size: 38,
+                            color: sub.withAlpha(140),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+                          itemCount: room.messages.length,
+                          itemBuilder: (_, i) {
+                            final msg = room.messages[i];
+                            final isSys = msg.type == 'system';
+                            if (isSys) {
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                child: Center(
+                                  child: Text(
+                                    msg.text,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: sub,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ArchysUserAvatar(
+                                    name: msg.senderName,
+                                    picture: msg.senderPicture,
+                                    size: 30,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: LiquidGlassCard(
+                                      radius: 16,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            msg.senderUsername.isNotEmpty
+                                                ? '@${msg.senderUsername}'
+                                                : msg.senderName,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: sub,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            msg.text,
+                                            style: TextStyle(
+                                              fontSize: 14.5,
+                                              color: ink,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ))
+                  : const SizedBox.shrink(),
+            ),
+            // Sticky room message composer above mini player
+            Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, bottomInset + 92),
+              child: _buildStickyComposer(
+                hint: 'Tulis pesan',
+                onSend: _sendRoomChat,
+                isDark: isDark,
+                ink: ink,
+                sub: sub,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _roomCircleAction(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    int badge = 0,
+  }) {
+    final isDark = AppColors.isDark(context);
+    final ink = AppColors.inkOf(context);
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isDark
+                      ? Colors.white.withAlpha(20)
+                      : const Color(0xFFF0F1F4),
+                  border: Border.all(
+                    color: AppColors.hairlineOf(context),
+                    width: 0.65,
+                  ),
+                ),
+                child: Icon(icon, size: 22, color: ink),
+              ),
+              if (badge > 0)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.iosRed,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '$badge',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStickyComposer({
+    required String hint,
+    required VoidCallback onSend,
+    required bool isDark,
+    required Color ink,
+    required Color sub,
+  }) {
+    final hasText = _chatCtrl.text.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withAlpha(18) : const Color(0xFFECEEF2),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: AppColors.hairlineOf(context),
+          width: 0.7,
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _chatCtrl,
+              textInputAction: TextInputAction.send,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => onSend(),
+              style: TextStyle(fontSize: 15, color: ink),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: TextStyle(color: sub),
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: hasText ? onSend : null,
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: hasText
+                    ? (isDark ? Colors.white : const Color(0xFF101216))
+                    : (isDark
+                        ? Colors.white.withAlpha(26)
+                        : const Color(0xFFD5D8DF)),
+              ),
+              child: Icon(
+                CupertinoIcons.arrow_up,
+                size: 18,
+                color: hasText
+                    ? (isDark ? const Color(0xFF101216) : Colors.white)
+                    : sub,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

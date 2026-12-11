@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/cupertino.dart';
@@ -15,6 +16,7 @@ import '../../state/library_provider.dart';
 import '../../state/player_provider.dart';
 import '../../state/settings_provider.dart';
 import '../widgets/app_update_sheet.dart';
+import '../widgets/archys_profile_widgets.dart';
 import '../widgets/dynamic_island.dart';
 import '../widgets/ios_control_center.dart';
 import '../widgets/liquid_glass.dart';
@@ -54,6 +56,12 @@ class _MainShellState extends ConsumerState<MainShell>
   DateTime _lastPositionSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
   int _lastSyncedPositionMs = 0;
   bool _updateCheckedThisSession = false;
+  HttpClient? _sseHttpClient;
+  StreamSubscription<String>? _sseLineSub;
+  Timer? _sseReconnectTimer;
+  int _sseRetrySeconds = 3;
+  bool _notifFetchInFlight = false;
+  static const String _deliveredNotifsKey = 'delivered_os_notif_ids_v1';
 
   @override
   void initState() {
@@ -70,14 +78,21 @@ class _MainShellState extends ConsumerState<MainShell>
       _registerOverlayActions();
       _syncSystemDynamicIsland(forceLyrics: true);
       unawaited(_ensureInitialPermissions());
+      if (!kIsWeb) {
+        unawaited(_pollAndDeliverNotifications(limit: 10));
+        _connectNotificationsSse();
+      }
     });
   }
 
   @override
   void dispose() {
-    ref
-        .read(devicePermissionsProvider.notifier)
-        .setDynamicIslandActionHandler(null);
+    _sseReconnectTimer?.cancel();
+    _sseLineSub?.cancel();
+    _sseHttpClient?.close(force: true);
+    final perms = ref.read(devicePermissionsProvider.notifier);
+    perms.setDynamicIslandActionHandler(null);
+    perms.setNotificationActionHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -86,7 +101,14 @@ class _MainShellState extends ConsumerState<MainShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(devicePermissionsProvider.notifier).refresh());
+      unawaited(ref.read(playerProvider.notifier).onAppResumed());
       _syncSystemDynamicIsland(forceLyrics: true);
+      if (!kIsWeb) {
+        unawaited(_pollAndDeliverNotifications(limit: 10));
+        if (_sseLineSub == null) {
+          _connectNotificationsSse();
+        }
+      }
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       _syncSystemDynamicIsland(forceLyrics: true);
@@ -95,7 +117,8 @@ class _MainShellState extends ConsumerState<MainShell>
 
   void _registerOverlayActions() {
     if (!mounted) return;
-    ref.read(devicePermissionsProvider.notifier).setDynamicIslandActionHandler(
+    final perms = ref.read(devicePermissionsProvider.notifier);
+    perms.setDynamicIslandActionHandler(
       (action) {
         if (!mounted) return;
         final player = ref.read(playerProvider.notifier);
@@ -124,6 +147,237 @@ class _MainShellState extends ConsumerState<MainShell>
         }
       },
     );
+    perms.setNotificationActionHandler(_handleOsNotificationTap);
+  }
+
+  Future<void> _handleOsNotificationTap(Map<String, dynamic> payload) async {
+    if (!mounted) return;
+    final type = (payload['type'] ?? '').toString().trim().toLowerCase();
+    final roomCode = (payload['roomCode'] ?? '').toString().trim().toUpperCase();
+    final syncCode = (payload['syncCode'] ?? '').toString().trim().toUpperCase();
+
+    if (type == 'room' && roomCode.isNotEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ListenTogetherScreen(initialRoomCode: roomCode),
+        ),
+      );
+      return;
+    }
+
+    if (type == 'sync') {
+      if (syncCode.isNotEmpty) {
+        try {
+          await ref.read(apiClientProvider).claimPcSyncPair(syncCode);
+          if (mounted) {
+            showIosCenterHudToast(
+              context,
+              message: 'Terhubung ke Archys PC ($syncCode)',
+              icon: CupertinoIcons.checkmark_circle_fill,
+            );
+          }
+        } catch (err) {
+          if (mounted) {
+            showIosCenterHudToast(
+              context,
+              message: err.toString(),
+              icon: CupertinoIcons.exclamationmark_circle,
+            );
+          }
+        }
+      } else {
+        await showPcSyncQrSheet(context, ref);
+      }
+      return;
+    }
+
+    if (type == 'update' || type == 'announcement') {
+      try {
+        final info = await ref.read(apiClientProvider).getAppUpdate();
+        if (!mounted) return;
+        await showAppUpdateModal(context, ref, info);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _deliverOsNotificationIfNew(ServerNotificationItem item) async {
+    if (!mounted || kIsWeb || item.id.isEmpty) return;
+    final settings = ref.read(settingsProvider);
+    if (!settings.notifyUpdates && item.type == 'update') return;
+
+    final prefs = ref.read(sharedPreferencesProvider);
+    final delivered = List<String>.from(
+      prefs.getStringList(_deliveredNotifsKey) ?? const [],
+    );
+    if (delivered.contains(item.id)) return;
+
+    final perms = ref.read(devicePermissionsProvider);
+    if (!perms.notificationsGranted) return;
+
+    final channelKey = item.type == 'room' ? 'social' : 'updates';
+    final ok = await ref
+        .read(devicePermissionsProvider.notifier)
+        .showSystemNotification(
+          id: item.id.hashCode & 0x7fffffff,
+          notificationId: item.id,
+          title: item.title,
+          body: item.body,
+          type: item.type,
+          apkUrl: item.apkUrl,
+          roomCode: item.roomCode,
+          channelKey: channelKey,
+        );
+    if (ok) {
+      delivered.add(item.id);
+      if (delivered.length > 60) {
+        delivered.removeRange(0, delivered.length - 60);
+      }
+      await prefs.setStringList(_deliveredNotifsKey, delivered);
+    }
+  }
+
+  Future<void> _pollAndDeliverNotifications({int limit = 15}) async {
+    if (!mounted || kIsWeb || _notifFetchInFlight) return;
+    _notifFetchInFlight = true;
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      final sinceMs = prefs.getInt('notif_last_seen_ms') ?? 0;
+      final res = await ref
+          .read(apiClientProvider)
+          .getNotifications(sinceMs: sinceMs > 0 ? sinceMs : null, limit: limit);
+      if (!mounted) return;
+      final items = res.notifications;
+      var newestMs = sinceMs;
+      // Deliver newest few only on first bootstrap so user isn't flooded
+      final toDeliver = sinceMs == 0 ? items.take(2).toList() : items;
+      for (final item in toDeliver.reversed) {
+        await _deliverOsNotificationIfNew(item);
+      }
+      for (final item in items) {
+        if (item.createdAtMs > newestMs) {
+          newestMs = item.createdAtMs;
+        }
+      }
+      final fallbackTs = res.serverTimeMs > newestMs ? res.serverTimeMs : newestMs;
+      if (fallbackTs > 0) {
+        await prefs.setInt('notif_last_seen_ms', fallbackTs);
+      }
+    } catch (_) {
+    } finally {
+      _notifFetchInFlight = false;
+    }
+  }
+
+  void _connectNotificationsSse() {
+    if (!mounted || kIsWeb) return;
+    _sseReconnectTimer?.cancel();
+    _sseLineSub?.cancel();
+    _sseLineSub = null;
+    _sseHttpClient?.close(force: true);
+    _sseHttpClient = null;
+
+    final uri = ref.read(apiClientProvider).buildNotificationsStreamUri();
+    if (uri.host.isEmpty) return;
+
+    unawaited(() async {
+      try {
+        final client = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 12);
+        _sseHttpClient = client;
+        final req = await client.getUrl(uri);
+        req.headers.set('Accept', 'text/event-stream');
+        req.headers.set('Cache-Control', 'no-cache');
+        final res = await req.close();
+        if (res.statusCode < 200 || res.statusCode >= 300 || !mounted) {
+          _scheduleSseReconnect();
+          return;
+        }
+        _sseRetrySeconds = 3;
+        var currentEvent = 'message';
+        final dataBuf = StringBuffer();
+
+        _sseLineSub = res
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .listen(
+          (line) {
+            if (!mounted) return;
+            if (line.isEmpty) {
+              if (dataBuf.isNotEmpty) {
+                final payload = dataBuf.toString().trim();
+                dataBuf.clear();
+                _handleSseFrame(currentEvent, payload);
+              }
+              currentEvent = 'message';
+              return;
+            }
+            if (line.startsWith(':')) return;
+            if (line.startsWith('event:')) {
+              currentEvent = line.substring(6).trim();
+            } else if (line.startsWith('data:')) {
+              if (dataBuf.isNotEmpty) dataBuf.write('\n');
+              dataBuf.write(line.substring(5).trim());
+            }
+          },
+          onError: (_) {
+            _sseLineSub = null;
+            _scheduleSseReconnect();
+          },
+          onDone: () {
+            _sseLineSub = null;
+            _scheduleSseReconnect();
+          },
+          cancelOnError: true,
+        );
+      } catch (_) {
+        _sseLineSub = null;
+        _scheduleSseReconnect();
+      }
+    }());
+  }
+
+  void _handleSseFrame(String eventName, String jsonStr) {
+    if (!mounted || jsonStr.isEmpty) return;
+    try {
+      final decoded = jsonDecode(jsonStr);
+      if (decoded is! Map) return;
+      final map = Map<String, dynamic>.from(decoded);
+      if (eventName == 'notification') {
+        final item = ServerNotificationItem.fromJson(map);
+        unawaited(_deliverOsNotificationIfNew(item));
+        final prefs = ref.read(sharedPreferencesProvider);
+        if (item.createdAtMs > 0) {
+          unawaited(prefs.setInt('notif_last_seen_ms', item.createdAtMs));
+        }
+        if (item.type == 'update' && mounted) {
+          unawaited(_syncAppTelemetryAndUpdates());
+        }
+      } else if (eventName == 'init') {
+        final rawList = map['notifications'];
+        if (rawList is List && rawList.isNotEmpty) {
+          final first = rawList.first;
+          if (first is Map) {
+            final item =
+                ServerNotificationItem.fromJson(Map<String, dynamic>.from(first));
+            final lastMs =
+                ref.read(sharedPreferencesProvider).getInt('notif_last_seen_ms') ?? 0;
+            if (item.createdAtMs > lastMs) {
+              unawaited(_deliverOsNotificationIfNew(item));
+            }
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _scheduleSseReconnect() {
+    if (!mounted || kIsWeb) return;
+    _sseReconnectTimer?.cancel();
+    final delay = _sseRetrySeconds;
+    _sseRetrySeconds = (_sseRetrySeconds * 2).clamp(3, 25);
+    _sseReconnectTimer = Timer(Duration(seconds: delay), () {
+      if (mounted) _connectNotificationsSse();
+    });
   }
 
   void _syncSystemDynamicIsland({bool forceLyrics = false}) {
@@ -203,23 +457,23 @@ class _MainShellState extends ConsumerState<MainShell>
     await permsNotifier.refresh();
     if (!mounted) return;
     final perms = ref.read(devicePermissionsProvider);
-    final islandEnabled = ref.read(settingsProvider).dynamicIslandEnabled;
     final prefs = ref.read(sharedPreferencesProvider);
     const promptedKey = 'prompted_notifications_ios27_v1';
     final alreadyPrompted = prefs.getBool(promptedKey) ?? false;
 
-    if (!alreadyPrompted && islandEnabled && !perms.notificationsGranted) {
+    if (!alreadyPrompted && !perms.notificationsGranted) {
       await prefs.setBool(promptedKey, true);
       final granted = await permsNotifier.requestNotifications();
       if (mounted && granted) {
         ref.read(dynamicIslandEventProvider.notifier).show(
               const DynamicIslandEvent(
                 icon: Icons.verified_rounded,
-                title: 'Dynamic Island Aktif',
-                subtitle: 'Notifikasi & kontrol layar kunci siap',
+                title: 'Notifikasi Sistem Aktif',
+                subtitle: 'Pembaruan & undangan Dengar Bersama siap diterima',
                 accent: Color(0xFF22C55E),
               ),
             );
+        unawaited(_pollAndDeliverNotifications(limit: 5));
       }
     }
 

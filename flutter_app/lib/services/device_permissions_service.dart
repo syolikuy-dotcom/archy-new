@@ -139,6 +139,7 @@ class DevicePermissionsNotifier extends StateNotifier<DevicePermissionSnapshot> 
       MethodChannel('com.lunarellys.music/permissions');
 
   void Function(String action)? _islandActionHandler;
+  void Function(Map<String, dynamic> payload)? _notificationActionHandler;
   void Function()? _bluetoothConnectedHandler;
   void Function()? _audioDevicesChangedHandler;
   void Function()? _appTaskRemovedHandler;
@@ -150,6 +151,12 @@ class DevicePermissionsNotifier extends StateNotifier<DevicePermissionSnapshot> 
           final action = call.arguments?.toString() ?? '';
           if (action.isNotEmpty) {
             _islandActionHandler?.call(action);
+          }
+          break;
+        case 'onNotificationAction':
+          final raw = call.arguments;
+          if (raw is Map) {
+            _notificationActionHandler?.call(Map<String, dynamic>.from(raw));
           }
           break;
         case 'onBluetoothConnected':
@@ -168,6 +175,12 @@ class DevicePermissionsNotifier extends StateNotifier<DevicePermissionSnapshot> 
 
   void setDynamicIslandActionHandler(void Function(String action)? handler) {
     _islandActionHandler = handler;
+  }
+
+  void setNotificationActionHandler(
+    void Function(Map<String, dynamic> payload)? handler,
+  ) {
+    _notificationActionHandler = handler;
   }
 
   void setHardwareEventHandlers({
@@ -514,6 +527,16 @@ class DevicePermissionsNotifier extends StateNotifier<DevicePermissionSnapshot> 
     } catch (_) {}
   }
 
+  Future<void> setPlaybackWakeLock(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'setPlaybackWakeLock',
+        {'enabled': enabled},
+      );
+    } catch (_) {}
+  }
+
   Future<bool> startMicMonitor() async {
     if (!Platform.isAndroid) return false;
     try {
@@ -559,6 +582,50 @@ class DevicePermissionsNotifier extends StateNotifier<DevicePermissionSnapshot> 
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  Future<bool> showSystemNotification({
+    int? id,
+    required String notificationId,
+    required String title,
+    required String body,
+    String type = 'announcement',
+    String apkUrl = '',
+    String roomCode = '',
+    String channelKey = 'updates',
+  }) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('showSystemNotification', {
+            if (id != null) 'id': id,
+            'notificationId': notificationId,
+            'title': title,
+            'body': body,
+            'type': type,
+            'apkUrl': apkUrl,
+            'roomCode': roomCode,
+            'channelKey': channelKey,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelSystemNotification(int id) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('cancelSystemNotification', {'id': id});
+    } catch (_) {}
+  }
+
+  Future<String?> pickProfilePhoto() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('pickProfilePhoto');
+    } catch (_) {
+      return null;
     }
   }
 }

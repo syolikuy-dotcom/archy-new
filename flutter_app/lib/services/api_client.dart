@@ -415,6 +415,17 @@ class MusicApiClient {
     }
   }
 
+  Map<String, String> _userHeaders([String? token]) {
+    final t = token?.trim() ?? '';
+    return {
+      if (apiKey.trim().isNotEmpty) 'X-API-Key': apiKey.trim(),
+      if (t.isNotEmpty && t != 'ytm-local-session') ...{
+        'X-User-Token': t,
+        'Authorization': 'Bearer $t',
+      },
+    };
+  }
+
   Future<AuthStatus> getAuthStatus() async {
     final data = await _getJson('/api/auth/status');
     return AuthStatus.fromJson(data);
@@ -448,7 +459,7 @@ class MusicApiClient {
   Future<AuthUser> getCurrentUser(String token) async {
     final data = await _getJson(
       '/api/auth/me',
-      headers: {'Authorization': 'Bearer $token'},
+      headers: _userHeaders(token),
     );
     final raw = data['user'];
     if (raw is Map) {
@@ -457,10 +468,98 @@ class MusicApiClient {
     return AuthUser.fromJson(data);
   }
 
+  Future<({bool available, String normalized, String? reason})>
+      checkUsernameAvailability(String candidate, {String? token}) async {
+    final data = await _getJson(
+      '/api/user/username-check',
+      query: {'u': candidate.trim().toLowerCase()},
+      headers: _userHeaders(token),
+    );
+    return (
+      available: data['available'] == true,
+      normalized: (data['normalized'] ?? candidate).toString().toLowerCase(),
+      reason: data['reason']?.toString(),
+    );
+  }
+
+  Future<AuthUser> updateUserProfile(
+    String token, {
+    String? name,
+    String? username,
+    String? picture,
+    bool? showStatsInProfile,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (username != null) body['username'] = username;
+    if (picture != null) body['picture'] = picture;
+    if (showStatsInProfile != null) {
+      body['showStatsInProfile'] = showStatsInProfile;
+    }
+    final data = await _sendJson(
+      'PATCH',
+      '/api/user/profile',
+      body: body,
+      headers: _userHeaders(token),
+    );
+    final raw = data['user'];
+    if (raw is Map) {
+      return AuthUser.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return AuthUser.fromJson(data);
+  }
+
+  Future<void> deleteUserAccount(String token) async {
+    await _sendJson(
+      'DELETE',
+      '/api/user/account',
+      headers: _userHeaders(token),
+    );
+  }
+
+  Future<PublicUserProfile> getPublicUserProfile(
+    String identifier, {
+    String? token,
+  }) async {
+    final encoded = Uri.encodeComponent(identifier.trim());
+    final data = await _getJson(
+      '/api/user/public/$encoded',
+      headers: _userHeaders(token),
+    );
+    final raw = data['profile'];
+    if (raw is Map) {
+      return PublicUserProfile.fromJson(Map<String, dynamic>.from(raw));
+    }
+    return PublicUserProfile.fromJson(data);
+  }
+
+  Future<PcSyncPairInfo> createPcSyncPair(String token) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/sync/pc-pair',
+      headers: _userHeaders(token),
+    );
+    return PcSyncPairInfo.fromJson(data);
+  }
+
+  Future<PcSyncPairInfo> getPcSyncPair(String code) async {
+    final encoded = Uri.encodeComponent(code.trim().toUpperCase());
+    final data = await _getJson('/api/sync/pc-pair/$encoded');
+    return PcSyncPairInfo.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> claimPcSyncPair(String code) async {
+    return _sendJson(
+      'POST',
+      '/api/sync/pc-pair/claim',
+      body: {'code': code.trim().toUpperCase()},
+    );
+  }
+
   Future<CloudLibrarySnapshot> pullCloudLibrary(String token) async {
     final data = await _getJson(
       '/api/user/sync',
-      headers: {'Authorization': 'Bearer $token'},
+      headers: _userHeaders(token),
     );
     final raw = data['library'];
     if (raw is Map) {
@@ -477,7 +576,7 @@ class MusicApiClient {
       'PUT',
       '/api/user/sync',
       body: payload,
-      headers: {'Authorization': 'Bearer $token'},
+      headers: _userHeaders(token),
     );
     final raw = data['library'];
     if (raw is Map) {
@@ -489,6 +588,36 @@ class MusicApiClient {
   Future<AppUpdateInfo> getAppUpdate() async {
     final data = await _getJson('/api/app/update');
     return AppUpdateInfo.fromJson(data);
+  }
+
+  Uri buildNotificationsStreamUri() {
+    return Uri.parse('$baseUrl/api/notifications/stream');
+  }
+
+  Future<({int serverTimeMs, List<ServerNotificationItem> notifications})>
+      getNotifications({int? sinceMs, int limit = 25}) async {
+    final data = await _getJson(
+      '/api/notifications',
+      query: {
+        if (sinceMs != null && sinceMs > 0) 'sinceMs': sinceMs,
+        'limit': limit,
+      },
+    );
+    final rawList = data['notifications'];
+    final items = <ServerNotificationItem>[];
+    if (rawList is List) {
+      for (final raw in rawList) {
+        if (raw is Map) {
+          items.add(
+            ServerNotificationItem.fromJson(Map<String, dynamic>.from(raw)),
+          );
+        }
+      }
+    }
+    return (
+      serverTimeMs: (data['serverTimeMs'] as num?)?.toInt() ?? 0,
+      notifications: items,
+    );
   }
 
   Future<void> sendAppHeartbeat({
@@ -520,55 +649,369 @@ class MusicApiClient {
     }
   }
 
-  Future<ListenTogetherRoom> createListenTogetherRoom(String hostName) async {
+  Future<({int onlineCount, List<ListenTogetherRoom> rooms})>
+      listListenTogetherRooms({String? clientId, String? token}) async {
+    final data = await _getJson(
+      '/api/listen-together/rooms',
+      query: {
+        if (clientId != null && clientId.trim().isNotEmpty)
+          'clientId': clientId.trim(),
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['rooms'];
+    final rooms = <ListenTogetherRoom>[];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          rooms.add(
+            ListenTogetherRoom.fromJson(Map<String, dynamic>.from(item)),
+          );
+        }
+      }
+    }
+    return (
+      onlineCount: (data['onlineCount'] as num?)?.toInt() ?? 0,
+      rooms: rooms,
+    );
+  }
+
+  Future<ListenTogetherRoom> createListenTogetherRoom(
+    String hostName, {
+    String? name,
+    String? hostUsername,
+    bool isPublic = false,
+    bool allowAllControl = false,
+    bool allowRequests = true,
+    MusicItem? track,
+    bool isPlaying = false,
+    int positionMs = 0,
+    String? token,
+  }) async {
     final data = await _sendJson(
       'POST',
       '/api/listen-together/host',
-      body: {'hostName': hostName},
+      body: {
+        'hostName': hostName,
+        if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+        if (hostUsername != null && hostUsername.trim().isNotEmpty)
+          'hostUsername': hostUsername.trim(),
+        'isPublic': isPublic,
+        'allowAllControl': allowAllControl,
+        'allowRequests': allowRequests,
+        if (track != null) 'track': track.toJson(),
+        'isPlaying': isPlaying,
+        'positionMs': positionMs,
+      },
+      headers: _userHeaders(token),
     );
     return ListenTogetherRoom.fromJson(data);
   }
 
   Future<ListenTogetherRoom> joinListenTogetherRoom(
     String roomCode,
-    String memberName,
-  ) async {
+    String memberName, {
+    String? username,
+    String? token,
+  }) async {
     final data = await _sendJson(
       'POST',
       '/api/listen-together/join',
       body: {
         'roomCode': roomCode.trim().toUpperCase(),
         'memberName': memberName,
+        if (username != null && username.trim().isNotEmpty)
+          'username': username.trim(),
       },
+      headers: _userHeaders(token),
     );
     return ListenTogetherRoom.fromJson(data);
   }
 
-  Future<ListenTogetherRoom> getListenTogetherState(String roomCode) async {
+  Future<ListenTogetherRoom> getListenTogetherState(
+    String roomCode, {
+    String? token,
+  }) async {
     final data = await _getJson(
       '/api/listen-together/state',
       query: {'code': roomCode.trim().toUpperCase()},
+      headers: _userHeaders(token),
     );
     return ListenTogetherRoom.fromJson(data);
   }
 
-  Future<void> syncListenTogetherRoom({
+  Future<ListenTogetherRoom> syncListenTogetherRoom({
     required String roomCode,
-    required String hostToken,
+    String hostToken = '',
     required MusicItem? track,
     required bool isPlaying,
     required int positionMs,
+    String? token,
   }) async {
-    await _sendJson(
+    final data = await _sendJson(
       'POST',
       '/api/listen-together/sync',
       body: {
         'roomCode': roomCode.trim().toUpperCase(),
-        'hostToken': hostToken,
+        if (hostToken.isNotEmpty) 'hostToken': hostToken,
         'track': track?.toJson(),
         'isPlaying': isPlaying,
         'positionMs': positionMs,
       },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> updateListenTogetherSettings({
+    required String roomCode,
+    required String hostToken,
+    String? name,
+    bool? isPublic,
+    bool? allowAllControl,
+    bool? allowRequests,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/settings',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+        if (name != null) 'name': name,
+        if (isPublic != null) 'isPublic': isPublic,
+        if (allowAllControl != null) 'allowAllControl': allowAllControl,
+        if (allowRequests != null) 'allowRequests': allowRequests,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> regenerateListenTogetherCode({
+    required String roomCode,
+    required String hostToken,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/regenerate-code',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> manageListenTogetherQueue({
+    required String roomCode,
+    String hostToken = '',
+    required String action,
+    MusicItem? track,
+    int? index,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/queue',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        if (hostToken.isNotEmpty) 'hostToken': hostToken,
+        'action': action,
+        if (track != null) 'track': track.toJson(),
+        if (index != null) 'index': index,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> requestListenTogetherTrack({
+    required String roomCode,
+    required String action,
+    MusicItem? track,
+    String? requestId,
+    String hostToken = '',
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/request',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'action': action,
+        if (track != null) 'track': track.toJson(),
+        if (requestId != null) 'requestId': requestId,
+        if (hostToken.isNotEmpty) 'hostToken': hostToken,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<ListenTogetherRoom> kickListenTogetherMember({
+    required String roomCode,
+    required String hostToken,
+    String? memberId,
+    String? memberName,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/kick',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+        if (memberId != null && memberId.isNotEmpty) 'memberId': memberId,
+        if (memberName != null && memberName.isNotEmpty)
+          'memberName': memberName,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
+  Future<void> leaveListenTogetherRoom({
+    required String roomCode,
+    String? memberName,
+    String? token,
+  }) async {
+    await _sendJson(
+      'POST',
+      '/api/listen-together/leave',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        if (memberName != null) 'memberName': memberName,
+      },
+      headers: _userHeaders(token),
+    );
+  }
+
+  Future<void> endListenTogetherRoom({
+    required String roomCode,
+    required String hostToken,
+    String? token,
+  }) async {
+    await _sendJson(
+      'POST',
+      '/api/listen-together/end',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+      },
+      headers: _userHeaders(token),
+    );
+  }
+
+  Future<List<ListenTogetherChatMessage>> sendRoomChatMessage({
+    required String roomCode,
+    required String text,
+    String? senderName,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/chat',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'text': text.trim(),
+        if (senderName != null) 'senderName': senderName,
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final list = <ListenTogetherChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          list.add(
+            ListenTogetherChatMessage.fromJson(Map<String, dynamic>.from(m)),
+          );
+        }
+      }
+    }
+    return list;
+  }
+
+  Future<({int onlineCount, List<GlobalChatMessage> messages})> getGlobalChat({
+    String? clientId,
+    String? token,
+  }) async {
+    final data = await _getJson(
+      '/api/listen-together/global-chat',
+      query: {
+        if (clientId != null && clientId.trim().isNotEmpty)
+          'clientId': clientId.trim(),
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final msgs = <GlobalChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          msgs.add(GlobalChatMessage.fromJson(Map<String, dynamic>.from(m)));
+        }
+      }
+    }
+    return (
+      onlineCount: (data['onlineCount'] as num?)?.toInt() ?? 0,
+      messages: msgs,
+    );
+  }
+
+  Future<({int onlineCount, List<GlobalChatMessage> messages})>
+      sendGlobalChatMessage({
+    required String token,
+    String type = 'text',
+    String? text,
+    String? roomCode,
+    GlobalChatRoomInvite? roomInvite,
+    GlobalChatReply? replyTo,
+    String? clientId,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/global-chat',
+      body: {
+        'type': type,
+        if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
+        if (roomCode != null && roomCode.trim().isNotEmpty)
+          'roomCode': roomCode.trim().toUpperCase(),
+        if (roomInvite != null) 'roomInvite': roomInvite.toJson(),
+        if (replyTo != null) 'replyTo': replyTo.toJson(),
+        if (clientId != null && clientId.trim().isNotEmpty)
+          'clientId': clientId.trim(),
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final msgs = <GlobalChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          msgs.add(GlobalChatMessage.fromJson(Map<String, dynamic>.from(m)));
+        }
+      }
+    }
+    return (
+      onlineCount: (data['onlineCount'] as num?)?.toInt() ?? 0,
+      messages: msgs,
+    );
+  }
+
+  Future<void> reportGlobalChatMessage({
+    required String messageId,
+    String reason = 'Laporkan pesan',
+    String? token,
+  }) async {
+    await _sendJson(
+      'POST',
+      '/api/listen-together/global-chat/report',
+      body: {'messageId': messageId, 'reason': reason},
+      headers: _userHeaders(token),
     );
   }
 

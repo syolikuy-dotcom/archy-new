@@ -217,6 +217,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         'savedPlaylists': state.savedPlaylists.map((e) => e.toJson()).toList(),
         'recentlyPlayed': state.recentlyPlayed.map((e) => e.toJson()).toList(),
         'pinnedSpeedDial': state.pinnedSpeedDialItems.map((e) => e.toJson()).toList(),
+        'playCounts': state.playCounts,
         'streakData': {
           'currentStreak': state.currentStreak,
           'longestStreak': state.longestStreak,
@@ -320,6 +321,11 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
           nextListeningSec = math.max(nextListeningSec, cSec);
         }
 
+        final mergedCounts = Map<String, int>.from(state.playCounts);
+        cloud.playCounts.forEach((k, v) {
+          mergedCounts[k] = math.max(mergedCounts[k] ?? 0, v);
+        });
+
         state = state.copyWith(
           likedSongs: mergedLiked,
           playlists: mergedPlaylists,
@@ -328,6 +334,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
           savedPlaylists: mergedSavedPl,
           recentlyPlayed: mergedRecent,
           pinnedSpeedDialItems: mergedPinned,
+          playCounts: mergedCounts,
           currentStreak: nextCurrentStreak,
           longestStreak: nextLongestStreak,
           totalActiveDays: nextTotalDays,
@@ -343,6 +350,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
           _saveTracks('lib_saved_playlists', mergedSavedPl),
           _saveTracks('lib_recent', mergedRecent),
           _saveTracks('lib_pinned_speed_dial', mergedPinned),
+          _prefs.setString('lib_play_counts', jsonEncode(mergedCounts)),
           _prefs.setInt('lib_listening_seconds', nextListeningSec),
           _prefs.setInt('lib_streak_current', nextCurrentStreak),
           _prefs.setInt('lib_streak_longest', nextLongestStreak),
@@ -368,6 +376,90 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     } catch (_) {
       _ref.read(authProvider.notifier).setSyncStatus(syncing: false);
     }
+  }
+
+  Future<CloudLibrarySnapshot?> pullCloudSnapshotPreview() async {
+    final token = await _resolveSyncToken();
+    if (token == null || token.isEmpty) return null;
+    return _ref.read(apiClientProvider).pullCloudLibrary(token);
+  }
+
+  Future<void> restoreFromCloudSnapshot(CloudLibrarySnapshot cloud) async {
+    final mergedLiked = _mergeItemLists(state.likedSongs, cloud.likedSongs);
+    final mergedPlaylists = _mergePlaylists(state.playlists, cloud.playlists);
+    final mergedArtists = _mergeItemLists(state.followedArtists, cloud.followedArtists);
+    final mergedAlbums = _mergeItemLists(state.savedAlbums, cloud.savedAlbums);
+    final mergedSavedPl = _mergeItemLists(state.savedPlaylists, cloud.savedPlaylists);
+    final mergedRecent =
+        _mergeItemLists(state.recentlyPlayed, cloud.recentlyPlayed).take(40).toList();
+    final mergedPinned =
+        _mergeItemLists(state.pinnedSpeedDialItems, cloud.pinnedSpeedDial)
+            .take(27)
+            .toList();
+    final mergedCounts = Map<String, int>.from(state.playCounts);
+    cloud.playCounts.forEach((k, v) {
+      mergedCounts[k] = math.max(mergedCounts[k] ?? 0, v);
+    });
+
+    final cloudStreak = cloud.streakData;
+    var nextCurrentStreak = state.currentStreak;
+    var nextLongestStreak = state.longestStreak;
+    var nextTotalDays = state.totalActiveDays;
+    var nextListeningSec = state.totalListeningSeconds;
+    var nextLastDate = state.lastStreakDate;
+    if (cloudStreak != null) {
+      final cCur = (cloudStreak['currentStreak'] as num?)?.toInt() ?? 0;
+      final cLong = (cloudStreak['longestStreak'] as num?)?.toInt() ?? 0;
+      final cDays = (cloudStreak['totalActiveDays'] as num?)?.toInt() ?? 0;
+      final cSec = (cloudStreak['totalListeningSeconds'] as num?)?.toInt() ?? 0;
+      final cDate = cloudStreak['lastStreakDate']?.toString();
+      if (cDate != null &&
+          cDate.isNotEmpty &&
+          (nextLastDate == null || cDate.compareTo(nextLastDate) > 0)) {
+        nextLastDate = cDate;
+        nextCurrentStreak = cCur;
+      }
+      nextLongestStreak = math.max(nextLongestStreak, math.max(cLong, nextCurrentStreak));
+      nextTotalDays = math.max(nextTotalDays, cDays);
+      nextListeningSec = math.max(nextListeningSec, cSec);
+    }
+
+    state = state.copyWith(
+      likedSongs: mergedLiked,
+      playlists: mergedPlaylists,
+      followedArtists: mergedArtists,
+      savedAlbums: mergedAlbums,
+      savedPlaylists: mergedSavedPl,
+      recentlyPlayed: mergedRecent,
+      pinnedSpeedDialItems: mergedPinned,
+      playCounts: mergedCounts,
+      currentStreak: nextCurrentStreak,
+      longestStreak: nextLongestStreak,
+      totalActiveDays: nextTotalDays,
+      totalListeningSeconds: nextListeningSec,
+      lastStreakDate: nextLastDate,
+    );
+
+    await Future.wait([
+      _saveTracks('lib_liked', mergedLiked),
+      _savePlaylists(),
+      _saveTracks('lib_artists', mergedArtists),
+      _saveTracks('lib_albums', mergedAlbums),
+      _saveTracks('lib_saved_playlists', mergedSavedPl),
+      _saveTracks('lib_recent', mergedRecent),
+      _saveTracks('lib_pinned_speed_dial', mergedPinned),
+      _prefs.setString('lib_play_counts', jsonEncode(mergedCounts)),
+      _prefs.setInt('lib_listening_seconds', nextListeningSec),
+      _prefs.setInt('lib_streak_current', nextCurrentStreak),
+      _prefs.setInt('lib_streak_longest', nextLongestStreak),
+      _prefs.setInt('lib_streak_days', nextTotalDays),
+      if (nextLastDate != null) _prefs.setString('lib_streak_last_date', nextLastDate),
+    ]);
+
+    _ref.read(authProvider.notifier).setSyncStatus(
+          syncing: false,
+          lastSyncAt: cloud.updatedAt ?? DateTime.now().toIso8601String(),
+        );
   }
 
   Future<void> pushCloudSnapshot() async {

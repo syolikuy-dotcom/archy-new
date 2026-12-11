@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import { randomBytes, createHash, timingSafeEqual as cryptoTimingSafeEqual } from 'node:crypto';
 import { config, authEnabled, googleOAuthEnabled, adminConfigured } from './config.js';
@@ -12,7 +14,7 @@ import { downloadV1 } from './scrapers/downloader-v1.js';
 import { downloadV2 } from './scrapers/downloader-v2.js';
 import { downloadV3 } from './scrapers/downloader-v3.js';
 import { HttpError, UpstreamError, extractVideoId } from './lib/http.js';
-import { getAdminUserSummary, getUserStats } from './lib/user-store.js';
+import { getAdminUserSummary, getUserStats, getUserById, normalizeUsername } from './lib/user-store.js';
 import {
   getAppUpdateConfig,
   setAppUpdateConfig,
@@ -20,7 +22,14 @@ import {
   recordClientHeartbeat,
   getClientStats
 } from './lib/app-update-store.js';
-import authRouter, { resolveBaseUrl } from './auth-routes.js';
+import {
+  addSseClient,
+  publishNotification,
+  listNotifications,
+  deleteNotification,
+  getSseClientCount
+} from './lib/notification-store.js';
+import authRouter, { resolveBaseUrl, optionalUserAuth, requireUserAuth } from './auth-routes.js';
 
 const cache = new TtlCache(config.cacheMaxEntries);
 const TTL = config.cacheTtlMs;
@@ -206,7 +215,9 @@ router.get(['/admin/overview', '/admin/overview/'], noStore, adminRateLimit, req
       activeRooms: rooms.length,
       rooms
     },
-    appUpdate: getAppUpdateConfig()
+    appUpdate: getAppUpdateConfig(),
+    notifications: listNotifications({ limit: 30 }),
+    sseClients: getSseClientCount()
   });
 });
 
@@ -217,9 +228,37 @@ function handleSaveAppUpdate(req, res) {
   } catch (err) {
     throw new HttpError(err.message || 'invalid app update payload', 400);
   }
+
+  let notification = null;
+  const shouldNotify = Boolean(
+    req.body?.sendPush !== false
+    && (saved.apkUrl || saved.message || (saved.announcementEnabled && (saved.announcementTitle || saved.announcementMessage)))
+  );
+  if (shouldNotify) {
+    try {
+      const isAnnOnly = !saved.apkUrl && !saved.message && saved.announcementEnabled;
+      notification = publishNotification({
+        type: isAnnOnly ? 'announcement' : 'update',
+        title: isAnnOnly
+          ? (saved.announcementTitle || saved.title || 'Pengumuman Archys')
+          : (saved.title || `Pembaruan tersedia v${saved.latestVersion}`),
+        body: isAnnOnly
+          ? (saved.announcementMessage || '')
+          : (saved.message || `Archys v${saved.latestVersion} (Build ${saved.latestBuildCode}) siap diunduh.`),
+        version: saved.latestVersion,
+        buildCode: saved.latestBuildCode,
+        apkUrl: saved.apkUrl || '',
+        meta: { forceUpdate: Boolean(saved.forceUpdate) }
+      });
+    } catch {
+      notification = null;
+    }
+  }
+
   res.json({
     success: true,
-    ...saved
+    ...saved,
+    notification
   });
 }
 
@@ -231,6 +270,72 @@ router.delete(['/admin/app-update', '/admin/app-update/'], noStore, adminRateLim
     success: true,
     ...saved
   });
+});
+
+router.get(['/notifications', '/notifications/'], noStore, (req, res) => {
+  const sinceMs = Number(req.query.sinceMs || 0);
+  const limit = Number(req.query.limit || 30);
+  res.json({
+    success: true,
+    serverTimeMs: Date.now(),
+    notifications: listNotifications({ sinceMs, limit })
+  });
+});
+
+router.get(['/notifications/stream', '/notifications/stream/'], noStore, (req, res) => {
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') {
+    res.flushHeaders();
+  }
+  const initPayload = {
+    serverTimeMs: Date.now(),
+    notifications: listNotifications({ limit: 15 })
+  };
+  res.write(`event: init\ndata: ${JSON.stringify(initPayload)}\n\n`);
+  addSseClient(res);
+});
+
+router.get(['/admin/notifications', '/admin/notifications/'], noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  res.json({
+    success: true,
+    sseClients: getSseClientCount(),
+    notifications: listNotifications({ limit: 50 })
+  });
+});
+
+router.post(['/admin/notifications', '/admin/notifications/'], noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  let notification;
+  try {
+    notification = publishNotification({
+      type: body.type || 'announcement',
+      title: body.title,
+      body: body.body || '',
+      version: body.version || '',
+      buildCode: body.buildCode || null,
+      apkUrl: body.apkUrl || '',
+      roomCode: body.roomCode || '',
+      meta: body.meta || null
+    });
+  } catch (err) {
+    throw new HttpError(err.message || 'invalid notification payload', 400);
+  }
+  res.json({
+    success: true,
+    notification
+  });
+});
+
+router.delete('/admin/notifications/:id', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const removed = deleteNotification(req.params.id);
+  if (!removed) {
+    throw new HttpError('notification not found', 404);
+  }
+  res.json({ success: true });
 });
 
 router.get('/search', asyncHandler(async (req, res) => {
@@ -983,6 +1088,13 @@ const LISTEN_ROOM_TTL_MS = 3 * 60 * 60 * 1000;
 const MAX_LISTEN_ROOMS = 2000;
 const ROOM_CODE_RE = /^[A-Z2-9]{6}$/;
 
+const GLOBAL_CHAT_FILE = path.resolve(process.cwd(), 'data', 'global-chat.json');
+const REPORTS_FILE = path.resolve(process.cwd(), 'data', 'chat-reports.json');
+const MAX_GLOBAL_CHAT = 200;
+const ONLINE_WINDOW_MS = 90 * 1000;
+const globalOnlineClients = new Map();
+let globalChatCache = null;
+
 function timingSafeEqualToken(provided, expected) {
   const hashA = createHash('sha256').update(String(provided || '')).digest();
   const hashB = createHash('sha256').update(String(expected || '')).digest();
@@ -995,6 +1107,73 @@ function sanitizeParticipantName(raw, fallback) {
     .trim()
     .slice(0, 32);
   return cleaned || fallback;
+}
+
+function sanitizeChatText(raw, maxLen = 600) {
+  return String(raw || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function loadGlobalChat() {
+  if (globalChatCache) return globalChatCache;
+  try {
+    if (fs.existsSync(GLOBAL_CHAT_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(GLOBAL_CHAT_FILE, 'utf8'));
+      if (Array.isArray(parsed)) {
+        globalChatCache = parsed.slice(-MAX_GLOBAL_CHAT);
+        return globalChatCache;
+      }
+    }
+  } catch {
+    // fallback
+  }
+  globalChatCache = [];
+  return globalChatCache;
+}
+
+function persistGlobalChat(list) {
+  globalChatCache = list.slice(-MAX_GLOBAL_CHAT);
+  try {
+    const dir = path.dirname(GLOBAL_CHAT_FILE);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const tmp = `${GLOBAL_CHAT_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(globalChatCache, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, GLOBAL_CHAT_FILE);
+  } catch (err) {
+    console.warn(`[global-chat] persist skipped: ${err.message}`);
+  }
+  return globalChatCache;
+}
+
+function appendChatReport(report) {
+  try {
+    const dir = path.dirname(REPORTS_FILE);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    let list = [];
+    if (fs.existsSync(REPORTS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) list = parsed;
+    }
+    list.push(report);
+    if (list.length > 500) list = list.slice(-500);
+    const tmp = `${REPORTS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(list, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, REPORTS_FILE);
+  } catch {
+    // ignore report persistence error
+  }
+}
+
+function resolveParticipantIdentity(req, fallbackName = 'Pendengar') {
+  const claims = optionalUserAuth(req);
+  const stored = claims ? getUserById(claims.sub) : null;
+  const id = stored?.id || claims?.sub || sanitizeParticipantName(req.body?.userId || req.body?.clientId, '');
+  const name = stored?.name || claims?.name || sanitizeParticipantName(req.body?.memberName || req.body?.hostName || req.body?.name, fallbackName);
+  const username = stored?.username || normalizeUsername(req.body?.username || '');
+  const picture = stored?.picture || '';
+  return { id, name, username, picture };
 }
 
 function sanitizeRoomTrack(rawTrack) {
@@ -1085,6 +1264,18 @@ function cleanupListenRooms() {
   }
 }
 
+function getOnlineChatCount(clientId = null) {
+  const now = Date.now();
+  for (const [id, lastMs] of globalOnlineClients.entries()) {
+    if (now - lastMs > ONLINE_WINDOW_MS) globalOnlineClients.delete(id);
+  }
+  if (clientId) {
+    const cleanId = sanitizeChatText(clientId, 64);
+    if (cleanId) globalOnlineClients.set(cleanId, now);
+  }
+  return Math.max(1, globalOnlineClients.size + listenRooms.size);
+}
+
 function generateRoomCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = randomBytes(6);
@@ -1095,58 +1286,154 @@ function generateRoomCode() {
   return out;
 }
 
+function serializeRoom(room, includeHostToken = false) {
+  const payload = {
+    success: true,
+    roomCode: room.roomCode,
+    name: room.name || `Ruang ${room.hostName}`,
+    hostId: room.hostId || '',
+    hostName: room.hostName,
+    hostUsername: room.hostUsername || '',
+    isPublic: room.isPublic !== false,
+    allowAllControl: Boolean(room.allowAllControl),
+    allowRequests: room.allowRequests !== false,
+    members: room.members,
+    memberProfiles: room.memberProfiles || [],
+    track: room.track,
+    queue: room.queue || [],
+    requests: room.requests || [],
+    messages: (room.messages || []).slice(-80),
+    isPlaying: room.isPlaying,
+    positionMs: room.positionMs,
+    updatedAt: room.updatedAt
+  };
+  if (includeHostToken) {
+    payload.hostToken = room.hostToken;
+  }
+  return payload;
+}
+
+function assertRoomControlAllowed(room, req) {
+  const hostToken = String(req.body?.hostToken || '').trim();
+  if (hostToken && timingSafeEqualToken(hostToken, room.hostToken)) {
+    return true;
+  }
+  if (room.allowAllControl) {
+    const ident = resolveParticipantIdentity(req, '');
+    const inProfiles = ident.id && (room.memberProfiles || []).some((m) => m.id === ident.id);
+    const inNames = ident.name && (room.members || []).includes(ident.name);
+    if (inProfiles || inNames || room.members.length > 0) {
+      return true;
+    }
+  }
+  throw new HttpError('Hanya host atau anggota yang diizinkan yang dapat mengatur musik', 403);
+}
+
+router.get('/listen-together/rooms', noStore, (req, res) => {
+  cleanupListenRooms();
+  const rooms = Array.from(listenRooms.values())
+    .filter((room) => room.isPublic !== false)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 50)
+    .map((room) => ({
+      roomCode: room.roomCode,
+      name: room.name || `Ruang ${room.hostName}`,
+      hostName: room.hostName,
+      hostUsername: room.hostUsername || '',
+      memberCount: Array.isArray(room.members) ? room.members.length : 1,
+      members: room.members.slice(0, 8),
+      memberProfiles: (room.memberProfiles || []).slice(0, 8),
+      track: room.track,
+      isPlaying: Boolean(room.isPlaying),
+      allowAllControl: Boolean(room.allowAllControl),
+      allowRequests: room.allowRequests !== false,
+      updatedAt: room.updatedAt
+    }));
+  res.json({
+    success: true,
+    total: rooms.length,
+    onlineCount: getOnlineChatCount(req.query.clientId),
+    rooms
+  });
+});
+
 router.post('/listen-together/host', noStore, (req, res) => {
   cleanupListenRooms();
   let roomCode = generateRoomCode();
   while (listenRooms.has(roomCode)) roomCode = generateRoomCode();
-  const hostName = sanitizeParticipantName(req.body?.hostName, 'Host');
+
+  const identity = resolveParticipantIdentity(req, 'Host');
+  const hostName = sanitizeParticipantName(req.body?.hostName || identity.name, 'Host');
+  const roomName = sanitizeParticipantName(req.body?.name, `Ruang ${hostName}`);
   const hostToken = randomBytes(24).toString('hex');
+
+  const hostProfile = {
+    id: identity.id || `host:${hostName.toLowerCase()}`,
+    name: hostName,
+    username: identity.username || sanitizeParticipantName(req.body?.hostUsername, '').toLowerCase(),
+    picture: identity.picture || '',
+    isHost: true
+  };
+
   const room = {
     roomCode,
+    name: roomName,
     hostToken,
+    hostId: hostProfile.id,
     hostName,
+    hostUsername: hostProfile.username,
+    isPublic: req.body?.isPublic !== undefined ? Boolean(req.body.isPublic) : true,
+    allowAllControl: Boolean(req.body?.allowAllControl),
+    allowRequests: req.body?.allowRequests !== undefined ? Boolean(req.body.allowRequests) : true,
     members: [hostName],
+    memberProfiles: [hostProfile],
     track: sanitizeRoomTrack(req.body?.track),
+    queue: [],
+    requests: [],
+    messages: [],
+    kickedIds: [],
     isPlaying: Boolean(req.body?.isPlaying),
     positionMs: clampPositionMs(req.body?.positionMs),
     updatedAt: Date.now()
   };
   listenRooms.set(roomCode, room);
-  res.json({
-    success: true,
-    roomCode: room.roomCode,
-    hostToken: room.hostToken,
-    hostName: room.hostName,
-    members: room.members,
-    track: room.track,
-    isPlaying: room.isPlaying,
-    positionMs: room.positionMs,
-    updatedAt: room.updatedAt
-  });
+  res.json(serializeRoom(room, true));
 });
 
 router.post('/listen-together/join', noStore, (req, res) => {
   cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
   if (!ROOM_CODE_RE.test(code) || !listenRooms.has(code)) {
-    throw new HttpError('Listen Together room not found or expired', 404);
+    throw new HttpError('Ruang Dengar Bersama tidak ditemukan atau telah berakhir', 404);
   }
   const room = listenRooms.get(code);
-  const memberName = sanitizeParticipantName(req.body?.memberName, 'Guest');
+  const identity = resolveParticipantIdentity(req, 'Guest');
+  const memberName = sanitizeParticipantName(req.body?.memberName || identity.name, 'Guest');
+  const memberId = identity.id || `guest:${memberName.toLowerCase()}`;
+  const memberUsername = identity.username || sanitizeParticipantName(req.body?.username, '').toLowerCase();
+
+  if ((room.kickedIds || []).includes(memberId) || (room.kickedIds || []).includes(memberName.toLowerCase())) {
+    throw new HttpError('Kamu telah dikeluarkan dari ruang ini oleh host', 403);
+  }
+
   if (!room.members.includes(memberName)) {
     room.members = [...room.members.slice(0, 24), memberName];
   }
+  const profiles = Array.isArray(room.memberProfiles) ? room.memberProfiles : [];
+  const idx = profiles.findIndex((p) => (memberId && p.id === memberId) || p.name === memberName);
+  const nextProfile = {
+    id: memberId,
+    name: memberName,
+    username: memberUsername,
+    picture: identity.picture || '',
+    isHost: idx >= 0 ? Boolean(profiles[idx].isHost) : false
+  };
+  if (idx >= 0) profiles[idx] = nextProfile;
+  else if (profiles.length < 25) profiles.push(nextProfile);
+  room.memberProfiles = profiles;
   room.updatedAt = Date.now();
-  res.json({
-    success: true,
-    roomCode: room.roomCode,
-    hostName: room.hostName,
-    members: room.members,
-    track: room.track,
-    isPlaying: room.isPlaying,
-    positionMs: room.positionMs,
-    updatedAt: room.updatedAt
-  });
+
+  res.json(serializeRoom(room, false));
 });
 
 router.get('/listen-together/state', noStore, (req, res) => {
@@ -1159,22 +1446,12 @@ router.get('/listen-together/state', noStore, (req, res) => {
   if (!room) {
     throw new HttpError('Listen Together room not found or expired', 404);
   }
-  res.json({
-    success: true,
-    roomCode: room.roomCode,
-    hostName: room.hostName,
-    members: room.members,
-    track: room.track,
-    isPlaying: room.isPlaying,
-    positionMs: room.positionMs,
-    updatedAt: room.updatedAt
-  });
+  res.json(serializeRoom(room, false));
 });
 
 router.post('/listen-together/sync', noStore, (req, res) => {
   cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const hostToken = String(req.body?.hostToken || '').trim();
   if (!ROOM_CODE_RE.test(code)) {
     throw new HttpError('Invalid Listen Together room code', 400);
   }
@@ -1182,9 +1459,7 @@ router.post('/listen-together/sync', noStore, (req, res) => {
   if (!room) {
     throw new HttpError('Listen Together room not found or expired', 404);
   }
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Only the host can sync room playback', 403);
-  }
+  assertRoomControlAllowed(room, req);
   if (req.body?.track !== undefined) {
     room.track = sanitizeRoomTrack(req.body.track);
   }
@@ -1195,11 +1470,312 @@ router.post('/listen-together/sync', noStore, (req, res) => {
     room.positionMs = clampPositionMs(req.body.positionMs);
   }
   room.updatedAt = Date.now();
+  res.json(serializeRoom(room, false));
+});
+
+router.post('/listen-together/settings', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const hostToken = String(req.body?.hostToken || '').trim();
+  const room = listenRooms.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
+    throw new HttpError('Hanya host yang dapat mengubah pengaturan ruang', 403);
+  }
+  if (req.body?.name !== undefined) {
+    room.name = sanitizeParticipantName(req.body.name, room.name);
+  }
+  if (req.body?.isPublic !== undefined) {
+    room.isPublic = Boolean(req.body.isPublic);
+  }
+  if (req.body?.allowAllControl !== undefined) {
+    room.allowAllControl = Boolean(req.body.allowAllControl);
+  }
+  if (req.body?.allowRequests !== undefined) {
+    room.allowRequests = Boolean(req.body.allowRequests);
+  }
+  room.updatedAt = Date.now();
+  res.json(serializeRoom(room, false));
+});
+
+router.post('/listen-together/regenerate-code', noStore, (req, res) => {
+  cleanupListenRooms();
+  const oldCode = String(req.body?.roomCode || '').trim().toUpperCase();
+  const hostToken = String(req.body?.hostToken || '').trim();
+  const room = listenRooms.get(oldCode);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
+    throw new HttpError('Hanya host yang dapat mengganti kode ruang', 403);
+  }
+  let nextCode = generateRoomCode();
+  while (listenRooms.has(nextCode)) nextCode = generateRoomCode();
+  listenRooms.delete(oldCode);
+  room.roomCode = nextCode;
+  room.updatedAt = Date.now();
+  listenRooms.set(nextCode, room);
+  res.json(serializeRoom(room, true));
+});
+
+router.post('/listen-together/queue', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = listenRooms.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  assertRoomControlAllowed(room, req);
+
+  const action = String(req.body?.action || 'add').trim();
+  if (action === 'add') {
+    const t = sanitizeRoomTrack(req.body?.track);
+    if (!t) throw new HttpError('Data lagu tidak valid', 400);
+    if (!room.track) {
+      room.track = t;
+      room.isPlaying = true;
+      room.positionMs = 0;
+    } else {
+      room.queue = [...(room.queue || []).slice(0, 39), t];
+    }
+  } else if (action === 'remove') {
+    const idx = Number(req.body?.index);
+    if (Number.isInteger(idx) && idx >= 0 && idx < (room.queue || []).length) {
+      room.queue.splice(idx, 1);
+    }
+  } else if (action === 'next') {
+    if (Array.isArray(room.queue) && room.queue.length > 0) {
+      room.track = room.queue.shift();
+      room.isPlaying = true;
+      room.positionMs = 0;
+    }
+  } else if (action === 'clear') {
+    room.queue = [];
+  }
+  room.updatedAt = Date.now();
+  res.json(serializeRoom(room, false));
+});
+
+router.post('/listen-together/request', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = listenRooms.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  const action = String(req.body?.action || 'submit').trim();
+
+  if (action === 'submit' || action === 'add') {
+    if (!room.allowRequests) {
+      throw new HttpError('Host menonaktifkan permintaan lagu', 403);
+    }
+    const track = sanitizeRoomTrack(req.body?.track);
+    if (!track) throw new HttpError('Data lagu tidak valid', 400);
+    const identity = resolveParticipantIdentity(req, 'Anggota');
+    const entry = {
+      id: `req_${randomBytes(6).toString('hex')}`,
+      track,
+      requestedBy: identity.name,
+      requestedUsername: identity.username,
+      createdAt: Date.now()
+    };
+    room.requests = [...(room.requests || []).slice(0, 29), entry];
+    room.updatedAt = Date.now();
+    return res.json(serializeRoom(room, false));
+  }
+
+  const hostToken = String(req.body?.hostToken || '').trim();
+  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
+    throw new HttpError('Hanya host yang dapat mengelola permintaan lagu', 403);
+  }
+  const requestId = String(req.body?.requestId || '').trim();
+  const reqIdx = (room.requests || []).findIndex((r) => r.id === requestId);
+  if (reqIdx < 0) {
+    throw new HttpError('Permintaan lagu tidak ditemukan', 404);
+  }
+  const [reqItem] = room.requests.splice(reqIdx, 1);
+  if (action === 'approve' && reqItem?.track) {
+    if (!room.track) {
+      room.track = reqItem.track;
+      room.isPlaying = true;
+      room.positionMs = 0;
+    } else {
+      room.queue = [...(room.queue || []).slice(0, 39), reqItem.track];
+    }
+  }
+  room.updatedAt = Date.now();
+  res.json(serializeRoom(room, false));
+});
+
+router.post('/listen-together/kick', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const hostToken = String(req.body?.hostToken || '').trim();
+  const room = listenRooms.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
+    throw new HttpError('Hanya host yang dapat mengeluarkan anggota', 403);
+  }
+  const targetId = String(req.body?.memberId || '').trim();
+  const targetName = sanitizeParticipantName(req.body?.memberName, '');
+  if (!targetId && !targetName) {
+    throw new HttpError('Target anggota wajib dipilih', 400);
+  }
+  room.memberProfiles = (room.memberProfiles || []).filter((m) => {
+    if (m.isHost) return true;
+    if (targetId && m.id === targetId) return false;
+    if (targetName && m.name === targetName) return false;
+    return true;
+  });
+  room.members = (room.members || []).filter((name) => name === room.hostName || name !== targetName);
+  if (targetId && targetId !== room.hostId) {
+    room.kickedIds = [...new Set([...(room.kickedIds || []), targetId])].slice(-100);
+  }
+  if (targetName && targetName !== room.hostName) {
+    room.kickedIds = [...new Set([...(room.kickedIds || []), targetName.toLowerCase()])].slice(-100);
+  }
+  room.updatedAt = Date.now();
+  res.json(serializeRoom(room, false));
+});
+
+router.post('/listen-together/leave', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = listenRooms.get(code);
+  if (!room) return res.json({ success: true });
+  const identity = resolveParticipantIdentity(req, '');
+  const memberName = sanitizeParticipantName(req.body?.memberName || identity.name, '');
+  room.memberProfiles = (room.memberProfiles || []).filter(
+    (m) => m.isHost || ((identity.id ? m.id !== identity.id : true) && (memberName ? m.name !== memberName : true))
+  );
+  room.members = (room.members || []).filter((n) => n === room.hostName || n !== memberName);
+  room.updatedAt = Date.now();
+  res.json({ success: true });
+});
+
+router.post('/listen-together/end', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const hostToken = String(req.body?.hostToken || '').trim();
+  const room = listenRooms.get(code);
+  if (!room) return res.json({ success: true });
+  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
+    throw new HttpError('Hanya host yang dapat mengakhiri ruang', 403);
+  }
+  listenRooms.delete(code);
+  res.json({ success: true });
+});
+
+router.post('/listen-together/chat', noStore, (req, res) => {
+  cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = listenRooms.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  const text = sanitizeChatText(req.body?.text, 500);
+  if (!text) throw new HttpError('Pesan tidak boleh kosong', 400);
+
+  const identity = resolveParticipantIdentity(req, 'Anggota');
+  const msg = {
+    id: `rmsg_${randomBytes(6).toString('hex')}`,
+    senderId: identity.id || '',
+    senderName: sanitizeParticipantName(req.body?.senderName || identity.name, 'Anggota'),
+    senderUsername: identity.username || '',
+    senderPicture: identity.picture || '',
+    text,
+    type: 'text',
+    createdAt: Date.now()
+  };
+  room.messages = [...(room.messages || []).slice(-119), msg];
+  room.updatedAt = Date.now();
+  res.json({ success: true, message: msg, messages: room.messages.slice(-80) });
+});
+
+router.get('/listen-together/global-chat', noStore, (req, res) => {
+  cleanupListenRooms();
+  const messages = loadGlobalChat();
+  const onlineCount = getOnlineChatCount(req.query.clientId);
   res.json({
     success: true,
-    roomCode: room.roomCode,
-    updatedAt: room.updatedAt
+    onlineCount,
+    messages: messages.slice(-100)
   });
+});
+
+router.post('/listen-together/global-chat', noStore, (req, res) => {
+  cleanupListenRooms();
+  const claims = requireUserAuth(req);
+  const user = getUserById(claims.sub) || {
+    id: claims.sub,
+    name: claims.name,
+    username: '',
+    picture: ''
+  };
+  const username = normalizeUsername(user.username || req.body?.username || '');
+  if (!username) {
+    throw new HttpError('Pilih username terlebih dahulu sebelum mengirim pesan', 400);
+  }
+
+  const msgType = req.body?.type === 'room_invite' ? 'room_invite' : 'text';
+  const text = sanitizeChatText(req.body?.text, 600);
+  let roomInvite = null;
+
+  if (msgType === 'room_invite') {
+    const roomCode = String(req.body?.roomInvite?.roomCode || req.body?.roomCode || '').trim().toUpperCase();
+    const room = listenRooms.get(roomCode);
+    if (!room) {
+      throw new HttpError('Ruang Dengar Bersama sudah berakhir', 404);
+    }
+    roomInvite = {
+      roomCode: room.roomCode,
+      roomName: room.name || `Ruang ${room.hostName}`,
+      hostUsername: room.hostUsername || username,
+      trackTitle: room.track?.title || 'Belum ada lagu diputar',
+      trackArtist: room.track?.artist || (room.track?.artists?.[0]?.name || ''),
+      trackThumb: room.track?.thumbnailUrl || (room.track?.thumbnails?.[0]?.url || ''),
+      memberCount: Array.isArray(room.members) ? room.members.length : 1
+    };
+  } else if (!text) {
+    throw new HttpError('Pesan tidak boleh kosong', 400);
+  }
+
+  let replyTo = null;
+  if (req.body?.replyTo && typeof req.body.replyTo === 'object' && !Array.isArray(req.body.replyTo)) {
+    const rId = sanitizeChatText(req.body.replyTo.id, 64);
+    const rSender = sanitizeParticipantName(req.body.replyTo.senderName, '');
+    const rText = sanitizeChatText(req.body.replyTo.text, 160);
+    if (rId && rSender) {
+      replyTo = { id: rId, senderName: rSender, text: rText };
+    }
+  }
+
+  const msg = {
+    id: `gmsg_${randomBytes(6).toString('hex')}`,
+    senderId: user.id,
+    senderName: user.name || 'Archys Listener',
+    senderUsername: username,
+    senderPicture: user.picture || '',
+    type: msgType,
+    text: text || (roomInvite ? roomInvite.roomName : ''),
+    replyTo,
+    roomInvite,
+    createdAt: Date.now()
+  };
+
+  const next = persistGlobalChat([...loadGlobalChat(), msg]);
+  res.json({
+    success: true,
+    onlineCount: getOnlineChatCount(req.body?.clientId || user.id),
+    message: msg,
+    messages: next.slice(-100)
+  });
+});
+
+router.post('/listen-together/global-chat/report', noStore, (req, res) => {
+  const claims = optionalUserAuth(req);
+  const messageId = sanitizeChatText(req.body?.messageId, 64);
+  if (!messageId) throw new HttpError('messageId required', 400);
+  appendChatReport({
+    id: `rep_${randomBytes(5).toString('hex')}`,
+    messageId,
+    reason: sanitizeChatText(req.body?.reason || 'Dilaporkan pengguna', 200),
+    reportedBy: claims?.sub || 'anonymous',
+    createdAt: new Date().toISOString()
+  });
+  res.json({ success: true });
 });
 
 function decodeHtmlEntities(str) {

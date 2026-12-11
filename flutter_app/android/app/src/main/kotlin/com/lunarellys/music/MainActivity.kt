@@ -1,11 +1,18 @@
 package com.lunarellys.music
 
 import android.Manifest
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -24,6 +31,7 @@ import android.media.audiofx.Visualizer
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Debug
@@ -33,15 +41,19 @@ import android.os.PowerManager
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
+import android.util.Base64
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileReader
 import java.util.concurrent.atomic.AtomicBoolean
@@ -62,6 +74,13 @@ class MainActivity : AudioServiceActivity() {
         private const val REQ_BLUETOOTH = 4102
         private const val REQ_MICROPHONE = 4103
         private const val REQ_MEDIA_AUDIO = 4105
+        private const val REQ_PICK_PHOTO = 4106
+        private const val NOTIF_CHANNEL_UPDATES = "archys_updates_high"
+        private const val NOTIF_CHANNEL_SOCIAL = "archys_social_high"
+        const val EXTRA_NOTIF_ID = "archys_notif_id"
+        const val EXTRA_NOTIF_TYPE = "archys_notif_type"
+        const val EXTRA_NOTIF_URL = "archys_notif_url"
+        const val EXTRA_NOTIF_ROOM = "archys_notif_room"
 
         private val APP_ICON_ALIASES = mapOf(
             "bawaan" to "com.lunarellys.music.IconBawaan",
@@ -98,6 +117,7 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingPhotoResult: MethodChannel.Result? = null
     private var pendingRequestCode: Int = 0
     private var methodChannel: MethodChannel? = null
 
@@ -113,7 +133,10 @@ class MainActivity : AudioServiceActivity() {
     private var bitPerfectMixerApplied: Boolean = false
     private var stopOnAppCloseEnabled: Boolean = false
     private var pendingWidgetOpenPlayer: Boolean = false
+    private var pendingNotificationPayload: Map<String, Any?>? = null
     private var audioDeviceCallback: AudioDeviceCallback? = null
+    private var playbackWakeLock: PowerManager.WakeLock? = null
+    private var playbackWifiLock: WifiManager.WifiLock? = null
 
     private val micRunning = AtomicBoolean(false)
     private var micRecord: AudioRecord? = null
@@ -179,8 +202,10 @@ class MainActivity : AudioServiceActivity() {
         } catch (_: Exception) {}
         enforceReleaseIntegrityAsync()
         ArchysMusicWidgetHelper.installStoreHooks(applicationContext)
+        ensureNotificationChannels()
         pendingWidgetOpenPlayer =
             intent?.getBooleanExtra(ArchysMusicWidgetHelper.EXTRA_OPEN_PLAYER, false) == true
+        pendingNotificationPayload = extractNotificationPayload(intent)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val lp = window.attributes
@@ -192,6 +217,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         if (intent.getBooleanExtra(ArchysMusicWidgetHelper.EXTRA_OPEN_PLAYER, false)) {
             if (methodChannel != null) {
                 runOnUiThread {
@@ -201,12 +227,23 @@ class MainActivity : AudioServiceActivity() {
                 pendingWidgetOpenPlayer = true
             }
         }
+        val notifPayload = extractNotificationPayload(intent)
+        if (notifPayload != null) {
+            if (methodChannel != null) {
+                runOnUiThread {
+                    methodChannel?.invokeMethod("onNotificationAction", notifPayload)
+                }
+            } else {
+                pendingNotificationPayload = notifPayload
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         ArchysMusicWidgetHelper.installStoreHooks(applicationContext)
+        ensureNotificationChannels()
         val overlay = getOverlayController(this)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel = channel
@@ -222,6 +259,7 @@ class MainActivity : AudioServiceActivity() {
                     } catch (_: Exception) {}
                     stopNativeMicMonitor()
                     releaseAudioFx()
+                    setPlaybackWakeLock(false)
                 }
             }
         }
@@ -230,6 +268,13 @@ class MainActivity : AudioServiceActivity() {
             pendingWidgetOpenPlayer = false
             window.decorView.post {
                 methodChannel?.invokeMethod("onDynamicIslandAction", "open")
+            }
+        }
+        val initialNotif = pendingNotificationPayload
+        if (initialNotif != null) {
+            pendingNotificationPayload = null
+            window.decorView.post {
+                methodChannel?.invokeMethod("onNotificationAction", initialNotif)
             }
         }
 
@@ -585,6 +630,13 @@ class MainActivity : AudioServiceActivity() {
                     result.success(true)
                 }
 
+                "setPlaybackWakeLock" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val enabled = args?.get("enabled") as? Boolean ?: false
+                    setPlaybackWakeLock(enabled)
+                    result.success(true)
+                }
+
                 "startMicMonitor" -> {
                     result.success(startNativeMicMonitor())
                 }
@@ -616,6 +668,46 @@ class MainActivity : AudioServiceActivity() {
                         false
                     }
                     result.success(moved)
+                }
+
+                "showSystemNotification" -> {
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    val ok = showOsSystemNotification(args)
+                    result.success(ok)
+                }
+
+                "cancelSystemNotification" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val notifIntId = (args?.get("id") as? Number)?.toInt() ?: 0
+                    if (notifIntId != 0) {
+                        try {
+                            NotificationManagerCompat.from(this).cancel(notifIntId)
+                        } catch (_: Exception) {}
+                    }
+                    result.success(true)
+                }
+
+                "pickProfilePhoto" -> {
+                    pendingPhotoResult?.success(null)
+                    pendingPhotoResult = result
+                    try {
+                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            type = "image/*"
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(
+                            Intent.createChooser(intent, "Pilih foto profil"),
+                            REQ_PICK_PHOTO
+                        )
+                    } catch (_: Exception) {
+                        pendingPhotoResult?.success(null)
+                        pendingPhotoResult = null
+                    }
                 }
 
                 else -> result.notImplemented()
@@ -652,6 +744,7 @@ class MainActivity : AudioServiceActivity() {
             }
             ArchysTaskMonitorService.onTaskRemovedCallback = null
             releaseAudioFx()
+            setPlaybackWakeLock(false)
             sharedOverlayController?.onActionListener = null
         }
         methodChannel = null
@@ -684,6 +777,66 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_PICK_PHOTO) {
+            val callback = pendingPhotoResult
+            pendingPhotoResult = null
+            if (callback == null) return
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null) {
+                callback.success(null)
+                return
+            }
+            Thread {
+                val encoded = encodeScaledPhotoDataUrl(uri)
+                runOnUiThread { callback.success(encoded) }
+            }.start()
+        }
+    }
+
+    private fun encodeScaledPhotoDataUrl(uri: Uri): String? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+            }
+            var sampleSize = 1
+            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+            while (maxDim / sampleSize > 640) {
+                sampleSize *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOpts)
+            } ?: return null
+
+            val side = minOf(bitmap.width, bitmap.height).coerceAtLeast(1)
+            val x = ((bitmap.width - side) / 2).coerceAtLeast(0)
+            val y = ((bitmap.height - side) / 2).coerceAtLeast(0)
+            val squared = Bitmap.createBitmap(bitmap, x, y, side, side)
+            if (squared !== bitmap) bitmap.recycle()
+
+            val targetSize = minOf(side, 320).coerceAtLeast(64)
+            val scaled = if (squared.width != targetSize) {
+                val s = Bitmap.createScaledBitmap(squared, targetSize, targetSize, true)
+                if (s !== squared) squared.recycle()
+                s
+            } else {
+                squared
+            }
+
+            val baos = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 80, baos)
+            scaled.recycle()
+            val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+            "data:image/jpeg;base64,$b64"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun isPermissionGranted(permission: String): Boolean {
         return ContextCompat.checkSelfPermission(this, permission) ==
             PackageManager.PERMISSION_GRANTED
@@ -692,6 +845,46 @@ class MainActivity : AudioServiceActivity() {
     private fun isBatteryOptimizationIgnored(): Boolean {
         val pm = getSystemService(POWER_SERVICE) as? PowerManager ?: return true
         return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun setPlaybackWakeLock(enabled: Boolean) {
+        try {
+            if (enabled) {
+                val pm = applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (pm != null) {
+                    val wl = playbackWakeLock ?: pm.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        "Archys::PlaybackWakeLock"
+                    ).apply {
+                        setReferenceCounted(false)
+                    }.also { playbackWakeLock = it }
+                    wl.acquire(6 * 60 * 60 * 1000L)
+                }
+                val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                if (wm != null) {
+                    @Suppress("DEPRECATION")
+                    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                    } else {
+                        WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                    }
+                    val wifiLock = playbackWifiLock ?: wm.createWifiLock(
+                        mode,
+                        "Archys::PlaybackWifiLock"
+                    ).apply {
+                        setReferenceCounted(false)
+                    }.also { playbackWifiLock = it }
+                    wifiLock.acquire()
+                }
+            } else {
+                playbackWakeLock?.let { wl ->
+                    if (wl.isHeld) wl.release()
+                }
+                playbackWifiLock?.let { wfl ->
+                    if (wfl.isHeld) wfl.release()
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     private fun applyHighRefreshRate(enabled: Boolean) {
@@ -1583,11 +1776,137 @@ class MainActivity : AudioServiceActivity() {
         return results
     }
 
+    private fun ensureNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+
+        val updatesChannel = NotificationChannel(
+            NOTIF_CHANNEL_UPDATES,
+            "Pembaruan & Pengumuman Archys",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Notifikasi rilis APK baru dan pengumuman penting Archys."
+            enableLights(true)
+            enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
+        }
+
+        val socialChannel = NotificationChannel(
+            NOTIF_CHANNEL_SOCIAL,
+            "Dengar Bersama & Sosial",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Undangan ruang Dengar Bersama dan pesan obrolan."
+            enableLights(true)
+            enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            setShowBadge(true)
+        }
+
+        try {
+            nm.createNotificationChannel(updatesChannel)
+            nm.createNotificationChannel(socialChannel)
+        } catch (_: Exception) {}
+    }
+
+    private fun extractNotificationPayload(intent: Intent?): Map<String, Any?>? {
+        if (intent == null) return null
+        val typeExtra = intent.getStringExtra(EXTRA_NOTIF_TYPE)?.trim().orEmpty()
+        if (typeExtra.isNotEmpty()) {
+            return mapOf(
+                "type" to typeExtra,
+                "notificationId" to (intent.getStringExtra(EXTRA_NOTIF_ID) ?: ""),
+                "apkUrl" to (intent.getStringExtra(EXTRA_NOTIF_URL) ?: ""),
+                "roomCode" to (intent.getStringExtra(EXTRA_NOTIF_ROOM) ?: "")
+            )
+        }
+        val uri = intent.data ?: return null
+        if (uri.scheme == "archys") {
+            val host = uri.host?.lowercase().orEmpty()
+            val code = uri.getQueryParameter("code")?.trim().orEmpty()
+            if (host == "room" && code.isNotEmpty()) {
+                return mapOf("type" to "room", "roomCode" to code)
+            }
+            if (host == "sync" && code.isNotEmpty()) {
+                return mapOf("type" to "sync", "syncCode" to code)
+            }
+        }
+        return null
+    }
+
+    private fun showOsSystemNotification(args: Map<*, *>): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            return false
+        }
+        if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            return false
+        }
+        ensureNotificationChannels()
+
+        val title = (args["title"] as? String)?.trim()?.take(120)?.ifBlank { "Archys" } ?: "Archys"
+        val body = (args["body"] as? String)?.trim()?.take(800).orEmpty()
+        val type = (args["type"] as? String)?.trim()?.take(32)?.ifBlank { "announcement" } ?: "announcement"
+        val notifIdStr = (args["notificationId"] as? String)?.trim()?.take(64).orEmpty()
+        val apkUrl = (args["apkUrl"] as? String)?.trim()?.take(600).orEmpty()
+        val roomCode = (args["roomCode"] as? String)?.trim()?.take(16).orEmpty()
+        val channelKey = (args["channelKey"] as? String)?.trim()?.lowercase() ?: "updates"
+        val channelId = if (channelKey == "social" || type == "room") {
+            NOTIF_CHANNEL_SOCIAL
+        } else {
+            NOTIF_CHANNEL_UPDATES
+        }
+
+        val intId = ((args["id"] as? Number)?.toInt() ?: (notifIdStr.hashCode() and 0x7fffffff))
+            .let { if (it == 0) (System.currentTimeMillis() and 0x7fffffff).toInt() else it }
+
+        val tapIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_NOTIF_TYPE, type)
+            putExtra(EXTRA_NOTIF_ID, notifIdStr)
+            putExtra(EXTRA_NOTIF_URL, apkUrl)
+            putExtra(EXTRA_NOTIF_ROOM, roomCode)
+        }
+        val piFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else {
+            PendingIntent.FLAG_UPDATE_CURRENT
+        }
+        val pendingIntent = PendingIntent.getActivity(this, intId, tapIntent, piFlags)
+
+        val builder = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.drawable.ic_stat_archys)
+            .setContentTitle(title)
+            .setContentText(if (body.isNotEmpty()) body else title)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (body.isNotEmpty()) body else title))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (type == "room") NotificationCompat.CATEGORY_SOCIAL else NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+
+        if (apkUrl.isNotEmpty() || type == "update") {
+            builder.addAction(0, "Perbarui", pendingIntent)
+        } else if (roomCode.isNotEmpty()) {
+            builder.addAction(0, "Gabung Ruang", pendingIntent)
+        }
+
+        return try {
+            NotificationManagerCompat.from(this).notify(intId, builder.build())
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun collectStatuses(): Map<String, Any> {
         val notificationsGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             isPermissionGranted(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            true
+            NotificationManagerCompat.from(this).areNotificationsEnabled()
         }
         val bluetoothGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             isPermissionGranted(Manifest.permission.BLUETOOTH_CONNECT)

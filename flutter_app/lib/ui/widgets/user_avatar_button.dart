@@ -1,8 +1,8 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../../state/auth_provider.dart';
+import 'archys_profile_widgets.dart';
 
 class UserAvatarButton extends ConsumerWidget {
   final double size;
@@ -18,39 +18,17 @@ class UserAvatarButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authProvider);
     final user = auth.user;
-    final picture = user?.picture ?? '';
-    final initial = user?.initials ?? 'L';
-    final isGoogle = auth.isSignedInGoogle;
     final ink = AppColors.inkOf(context);
-    final pill = AppColors.pillOf(context);
-    final isDark = AppColors.isDark(context);
 
     return GestureDetector(
       onTap: onTap,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: isGoogle ? AppColors.horizonBlue : pill,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isGoogle
-                    ? AppColors.horizonBlue.withAlpha(200)
-                    : AppColors.borderOf(context),
-                width: 1.2,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: picture.isNotEmpty
-                ? CachedNetworkImage(
-                    imageUrl: picture,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => _initialBadge(initial, isGoogle, ink, isDark),
-                  )
-                : _initialBadge(initial, isGoogle, ink, isDark),
+          ArchysUserAvatar(
+            name: user?.name ?? 'Archys',
+            picture: user?.picture ?? '',
+            size: size,
           ),
           if (auth.isSyncing)
             Positioned(
@@ -71,19 +49,6 @@ class UserAvatarButton extends ConsumerWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _initialBadge(String initial, bool isGoogle, Color ink, bool isDark) {
-    return Center(
-      child: Text(
-        initial,
-        style: TextStyle(
-          fontSize: size * 0.42,
-          fontWeight: FontWeight.w800,
-          color: isGoogle ? Colors.white : ink,
-        ),
       ),
     );
   }

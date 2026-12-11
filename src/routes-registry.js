@@ -310,14 +310,60 @@ route('GET', '/user/sync', 'Fetch or update synced cloud library snapshot', [], 
   response: '{ success, library: { likedSongs, playlists, followedArtists, savedAlbums, savedPlaylists, recentlyPlayed, updatedAt } }'
 });
 
+route('GET', '/notifications', 'Fetch push notifications feed for Android OS delivery', [], {
+  request: 'GET /api/notifications?sinceMs=0&limit=30',
+  response: '{ success, serverTimeMs, notifications: [{ id, type, title, body, version, buildCode, apkUrl, createdAtMs }] }'
+});
+
+route('GET', '/notifications/stream', 'Real-time Server-Sent Events (SSE) stream for instant OS push notifications', [], {
+  request: 'GET /api/notifications/stream',
+  response: 'text/event-stream (init, notification, notification_deleted)'
+});
+
+route('POST', '/admin/notifications', 'Create and broadcast a live OS push notification (Header: X-Admin-Passcode)', [], {
+  request: 'POST /api/admin/notifications { type, title, body, version, buildCode, apkUrl }',
+  response: '{ success, notification }'
+});
+
+route('PATCH', '/user/profile', 'Update Archys display name, username, avatar photo, and public stats visibility', [], {
+  request: 'PATCH /api/user/profile (Header: X-User-Token)',
+  response: '{ success, user }'
+});
+
+route('GET', '/user/public/:identifier', 'Fetch public user profile and 30-day listening stats without private email', [], {
+  request: 'GET /api/user/public/kukislubis611',
+  response: '{ success, profile }'
+});
+
+route('GET', '/user/username-check', 'Check availability of a @username handle', [], {
+  request: 'GET /api/user/username-check?u=kukislubis611',
+  response: '{ success, valid, available, username, reason }'
+});
+
+route('POST', '/sync/pc-pair', 'Generate QR pairing code for Archys PC sync', [], {
+  request: 'POST /api/sync/pc-pair (Header: X-User-Token)',
+  response: '{ success, code, qrPayload, status, expiresAt }'
+});
+
+route('GET', '/listen-together/rooms', 'List active public Listen Together rooms and online count', [], {
+  request: 'GET /api/listen-together/rooms',
+  response: '{ success, total, onlineCount, rooms }'
+});
+
 route('POST', '/listen-together/host', 'Create a synchronized Listen Together room', [], {
-  request: 'POST /api/listen-together/host { hostName }',
-  response: '{ success, roomCode, hostToken, hostName, members, track, isPlaying, positionMs, updatedAt }'
+  request: 'POST /api/listen-together/host { hostName, name, isPublic, allowAllControl, allowRequests }',
+  response: '{ success, roomCode, hostToken, hostName, members, memberProfiles, track, isPlaying, positionMs, updatedAt }'
 });
 
 route('POST', '/listen-together/join', 'Join an active Listen Together room', [], {
   request: 'POST /api/listen-together/join { roomCode, memberName }',
-  response: '{ success, roomCode, hostName, members, track, isPlaying, positionMs, updatedAt }'
+  response: '{ success, roomCode, hostName, members, memberProfiles, track, isPlaying, positionMs, updatedAt }'
 });
+
+route('GET', '/listen-together/global-chat', 'Fetch global Listen Together chat messages and online count', [], {
+  request: 'GET /api/listen-together/global-chat',
+  response: '{ success, onlineCount, messages }'
+});
+
 
 

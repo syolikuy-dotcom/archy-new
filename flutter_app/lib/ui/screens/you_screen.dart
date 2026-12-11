@@ -11,6 +11,7 @@ import '../../state/auth_provider.dart';
 import '../../state/library_provider.dart';
 import '../../state/player_provider.dart';
 import '../../state/settings_provider.dart';
+import '../widgets/archys_profile_widgets.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/lunarellys_logo.dart';
 import '../widgets/permissions_sheet.dart';
@@ -160,11 +161,12 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                     icon: Icons.all_inclusive_rounded,
                     title: 'Titik Temu',
                     onTap: () async {
-                      if (!auth.isSignedInGoogle) {
-                        final loggedIn = await showAuvalysAuthGateSheet(context, ref);
-                        if (!loggedIn || !context.mounted) return;
-                      }
-                      if (!context.mounted) return;
+                      final ready = await ensureSignedInWithUsernameGate(
+                        context,
+                        ref,
+                        requireUsername: true,
+                      );
+                      if (!ready || !context.mounted) return;
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(builder: (_) => const TitikTemuScreen()),
                       );
@@ -1415,7 +1417,7 @@ class _TitikTemuScreenState extends ConsumerState<TitikTemuScreen> {
 
     try {
       final q = friendQuery.isNotEmpty
-          ? friendQuery.replaceFirst(RegExp(r'^AUV-[A-Z0-9]+-'), '')
+          ? friendQuery.replaceFirst(RegExp(r'^(?:ARC|AUV)-[A-Z0-9]+-'), '')
           : (seedTracks.isNotEmpty ? '${seedTracks.first.artistDisplay} mix' : 'Indo Pop Hits');
       final res = await ref.read(apiClientProvider).search(q.isEmpty ? 'Pop Indonesia Hits' : q, filter: 'songs');
       for (final t in res.results) {
@@ -1540,7 +1542,7 @@ class _TitikTemuScreenState extends ConsumerState<TitikTemuScreen> {
                     onSubmitted: (_) => _buildBlend(),
                     decoration: const InputDecoration(
                       labelText: 'Kode teman atau artis favorit teman',
-                      hintText: 'Contoh: AUV-BUDI-421 atau Tulus',
+                      hintText: 'Contoh: ARC-BUDI-421 atau Tulus',
                     ),
                   ),
                   const SizedBox(height: 12),

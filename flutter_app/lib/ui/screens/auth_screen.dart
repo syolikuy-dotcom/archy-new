@@ -12,6 +12,12 @@ import 'ytm_login_screen.dart';
 Future<bool> showAuvalysAuthGateSheet(
   BuildContext context,
   WidgetRef ref,
+) =>
+    showArchysAuthGateSheet(context, ref);
+
+Future<bool> showArchysAuthGateSheet(
+  BuildContext context,
+  WidgetRef ref,
 ) async {
   final result = await showModalBottomSheet<bool>(
     context: context,

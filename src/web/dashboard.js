@@ -53,6 +53,16 @@
     previewForceTag: document.getElementById('previewForceTag'),
     versionChips: document.getElementById('versionChips'),
     iconChips: document.getElementById('iconChips'),
+    sseClientsBadge: document.getElementById('sseClientsBadge'),
+    pushNotifForm: document.getElementById('pushNotifForm'),
+    notifTypeSelect: document.getElementById('notifTypeSelect'),
+    notifVersionInput: document.getElementById('notifVersionInput'),
+    notifTitleInput: document.getElementById('notifTitleInput'),
+    notifBodyInput: document.getElementById('notifBodyInput'),
+    notifApkUrlInput: document.getElementById('notifApkUrlInput'),
+    sendNotifBtn: document.getElementById('sendNotifBtn'),
+    notifCountBadge: document.getElementById('notifCountBadge'),
+    notifTableWrap: document.getElementById('notifTableWrap'),
     roomsCountBadge: document.getElementById('roomsCountBadge'),
     roomsTableWrap: document.getElementById('roomsTableWrap'),
     usersCountBadge: document.getElementById('usersCountBadge'),
@@ -204,7 +214,8 @@
     const tbody = document.createElement('tbody');
     list.forEach((u) => {
       const tr = document.createElement('tr');
-      appendCell(tr, u.name || 'Listener');
+      const displayLabel = u.username ? `${u.name || 'Listener'} (@${u.username})` : (u.name || 'Listener');
+      appendCell(tr, displayLabel);
       appendCell(tr, u.email || '-', 'mono');
       appendCell(tr, String(u.likedSongsCount ?? 0), 'mono');
       appendCell(tr, String(u.playlistsCount ?? 0), 'mono');
@@ -214,6 +225,83 @@
     });
     table.appendChild(tbody);
     els.usersTableWrap.appendChild(table);
+  }
+
+  function renderNotificationsTable(items) {
+    clearNode(els.notifTableWrap);
+    const list = Array.isArray(items) ? items : [];
+    els.notifCountBadge.textContent = `${list.length} notifikasi`;
+
+    if (list.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'Belum ada notifikasi push yang dikirim.';
+      els.notifTableWrap.appendChild(empty);
+      return;
+    }
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Jenis', 'Judul & Pesan', 'Waktu', 'Aksi'].forEach((h) => {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    list.forEach((n) => {
+      const tr = document.createElement('tr');
+
+      const typeTd = document.createElement('td');
+      const tag = document.createElement('span');
+      tag.className = n.type === 'update' ? 'tag live' : 'tag';
+      tag.textContent = n.type || 'info';
+      typeTd.appendChild(tag);
+      tr.appendChild(typeTd);
+
+      const contentTd = document.createElement('td');
+      const titleEl = document.createElement('div');
+      titleEl.style.fontWeight = '700';
+      titleEl.textContent = n.title || '-';
+      contentTd.appendChild(titleEl);
+      if (n.body) {
+        const bodyEl = document.createElement('div');
+        bodyEl.style.fontSize = '12px';
+        bodyEl.style.color = '#b8c2d1';
+        bodyEl.textContent = n.body;
+        contentTd.appendChild(bodyEl);
+      }
+      tr.appendChild(contentTd);
+
+      appendCell(tr, formatTime(n.createdAt), 'mono');
+
+      const actionTd = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger';
+      delBtn.style.padding = '5px 10px';
+      delBtn.style.fontSize = '12px';
+      delBtn.textContent = 'Hapus';
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/notifications/${encodeURIComponent(n.id)}`, { method: 'DELETE' });
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal menghapus notifikasi: ${err.message}`, 'error');
+          delBtn.disabled = false;
+        }
+      });
+      actionTd.appendChild(delBtn);
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    els.notifTableWrap.appendChild(table);
   }
 
   function updatePreview() {
@@ -290,6 +378,8 @@
     renderChipGroup(els.iconChips, c.byIcon, 'Belum ada data');
     renderRoomsTable(lt.rooms);
     renderUsersTable(u.recentUsers);
+    renderNotificationsTable(data.notifications);
+    els.sseClientsBadge.textContent = `${data.sseClients ?? 0} stream aktif`;
 
     if (!formHydrated) {
       hydrateUpdateForm(data.appUpdate);
@@ -322,6 +412,7 @@
     stopPolling();
     clearNode(els.roomsTableWrap);
     clearNode(els.usersTableWrap);
+    clearNode(els.notifTableWrap);
     els.passcodeInput.value = '';
     els.dashboardView.classList.add('hidden');
     els.gateView.classList.remove('hidden');
@@ -465,7 +556,8 @@
         })
       });
       hydrateUpdateForm(saved);
-      showNotice(els.dashBanner, `Konfigurasi pembaruan v${saved.latestVersion} berhasil diterbitkan ke semua APK.`, 'ok');
+      showNotice(els.dashBanner, `Konfigurasi pembaruan v${saved.latestVersion} berhasil diterbitkan & notifikasi OS dikirim.`, 'ok');
+      fetchOverview(false);
     } catch (err) {
       if (err.status === 403) {
         lockDashboard('Sesi admin berakhir.');
@@ -474,6 +566,41 @@
       showNotice(els.dashBanner, `Gagal menyimpan pembaruan: ${err.message}`, 'error');
     } finally {
       els.saveUpdateBtn.disabled = false;
+    }
+  });
+
+  els.pushNotifForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const title = els.notifTitleInput.value.trim();
+    if (!title) {
+      showNotice(els.dashBanner, 'Judul notifikasi wajib diisi.', 'error');
+      return;
+    }
+    els.sendNotifBtn.disabled = true;
+    try {
+      await adminFetch('/api/admin/notifications', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: els.notifTypeSelect.value,
+          title,
+          body: els.notifBodyInput.value.trim(),
+          version: els.notifVersionInput.value.trim(),
+          apkUrl: els.notifApkUrlInput.value.trim()
+        })
+      });
+      els.notifTitleInput.value = '';
+      els.notifBodyInput.value = '';
+      els.notifApkUrlInput.value = '';
+      showNotice(els.dashBanner, 'Notifikasi push berhasil disiarkan langsung ke APK.', 'ok');
+      fetchOverview(false);
+    } catch (err) {
+      if (err.status === 403) {
+        lockDashboard('Sesi admin berakhir.');
+        return;
+      }
+      showNotice(els.dashBanner, `Gagal mengirim notifikasi: ${err.message}`, 'error');
+    } finally {
+      els.sendNotifBtn.disabled = false;
     }
   });
 

@@ -10,7 +10,19 @@ import {
 } from './config.js';
 import { asyncHandler, strictAuthRateLimit, adminRateLimit, requireAdminAuth, noStore } from './middleware.js';
 import { HttpError } from './lib/http.js';
-import { upsertUserProfile, getUserById, updateUserLibrary, getUserStats } from './lib/user-store.js';
+import {
+  upsertUserProfile,
+  updateUserProfile,
+  deleteUserAccount,
+  getUserById,
+  isUsernameAvailable,
+  getPublicUserProfile,
+  updateUserLibrary,
+  getUserStats,
+  createPcSyncPair,
+  getPcSyncPair,
+  completePcSyncPair
+} from './lib/user-store.js';
 
 const SAFE_HOST_HEADER_RE = /^(?:\[[a-fA-F0-9:]+\]|[a-zA-Z0-9.-]{1,253})(?::\d{1,5})?$/;
 
@@ -43,14 +55,38 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
-function requireUserAuth(req) {
-  const raw = req.get('x-user-token')
-    || (req.get('authorization')?.startsWith('Bearer ') ? req.get('authorization').slice(7).trim() : null);
+export function extractRawUserToken(req) {
+  return req.get('x-user-token')
+    || (req.get('authorization')?.startsWith('Bearer ') ? req.get('authorization').slice(7).trim() : null)
+    || null;
+}
+
+export function optionalUserAuth(req) {
+  const raw = extractRawUserToken(req);
+  if (!raw) return null;
   const claims = verifyUserToken(raw);
-  if (!claims || !claims.sub) {
+  return claims && claims.sub ? claims : null;
+}
+
+export function requireUserAuth(req) {
+  const claims = optionalUserAuth(req);
+  if (!claims) {
     throw new HttpError('valid user session token required', 401);
   }
   return claims;
+}
+
+function serializePrivateUser(user) {
+  return {
+    id: user.id,
+    name: user.name || 'Archys Listener',
+    username: user.username || '',
+    email: user.email || '',
+    picture: user.picture || '',
+    showStatsInProfile: user.showStatsInProfile !== false,
+    createdAt: user.createdAt || null,
+    lastLoginAt: user.lastLoginAt || null
+  };
 }
 
 const router = Router();
@@ -156,7 +192,10 @@ router.get(['/auth/google/callback', '/auth/google/callback/'], asyncHandler(asy
       token: sessionToken,
       name: user.name,
       email: user.email,
-      picture: user.picture
+      picture: user.picture && !user.picture.startsWith('data:') ? user.picture : '',
+      username: user.username || '',
+      createdAt: user.createdAt || '',
+      showStatsInProfile: String(user.showStatsInProfile !== false)
     });
     const deepLink = `archys://auth?${qs.toString()}`;
     return res.send(`<!DOCTYPE html>
@@ -166,9 +205,9 @@ router.get(['/auth/google/callback', '/auth/google/callback/'], asyncHandler(asy
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Signed in to Archys</title>
   <style>
-    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0B121D;color:#fff;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;}
-    .card{max-width:360px;background:#131C2B;border:1px solid #26354D;border-radius:20px;padding:28px;}
-    .btn{display:inline-block;margin-top:18px;padding:12px 24px;border-radius:999px;background:#5DA7E8;color:#08101C;font-weight:700;text-decoration:none;}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#08090C;color:#fff;font-family:-apple-system,BlinkMacSystemFont,sans-serif;text-align:center;padding:24px;}
+    .card{max-width:360px;background:#11141B;border:1px solid rgba(255,255,255,0.12);border-radius:22px;padding:28px;}
+    .btn{display:inline-block;margin-top:18px;padding:12px 24px;border-radius:999px;background:#FFFFFF;color:#08090C;font-weight:700;text-decoration:none;}
     p{color:#b3c2d6;font-size:14px;line-height:1.5;}
   </style>
 </head>
@@ -185,10 +224,10 @@ router.get(['/auth/google/callback', '/auth/google/callback/'], asyncHandler(asy
 
   const webUser = JSON.stringify({
     token: sessionToken,
-    user: { id: user.id, name: user.name, email: user.email, picture: user.picture }
+    user: serializePrivateUser(user)
   });
   const targetOrigin = JSON.stringify(baseUrl);
-  return res.send(`<!DOCTYPE html><html><body style="background:#121212;color:#fff;font-family:sans-serif;text-align:center;padding:40px"><script>
+  return res.send(`<!DOCTYPE html><html><body style="background:#08090C;color:#fff;font-family:-apple-system,sans-serif;text-align:center;padding:40px"><script>
     if (window.opener) {
       window.opener.postMessage({ type: 'LUNARELLYS_AUTH_SUCCESS', payload: ${webUser} }, ${targetOrigin});
       window.close();
@@ -247,13 +286,7 @@ router.post('/auth/ytm-session', strictAuthRateLimit, (req, res) => {
   res.json({
     success: true,
     token,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      picture: user.picture,
-      lastLoginAt: user.lastLoginAt || null
-    }
+    user: serializePrivateUser(user)
   });
 });
 
@@ -263,17 +296,118 @@ router.get('/auth/me', (req, res) => {
     id: claims.sub,
     email: claims.email,
     name: claims.name,
-    picture: ''
+    username: '',
+    picture: '',
+    showStatsInProfile: true,
+    createdAt: null
   };
   res.json({
     success: true,
-    user: {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      picture: user.picture,
-      lastLoginAt: user.lastLoginAt || null
-    }
+    user: serializePrivateUser(user)
+  });
+});
+
+router.get('/user/username-check', (req, res) => {
+  const claims = optionalUserAuth(req);
+  const candidate = String(req.query.u || req.query.username || '').trim();
+  const result = isUsernameAvailable(candidate, claims?.sub || null);
+  res.json({
+    success: true,
+    ...result
+  });
+});
+
+router.patch('/user/profile', (req, res) => {
+  const claims = requireUserAuth(req);
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    throw new HttpError('valid JSON profile payload required', 400);
+  }
+  let user = getUserById(claims.sub);
+  if (!user) {
+    user = upsertUserProfile({
+      id: claims.sub,
+      email: claims.email,
+      name: claims.name,
+      picture: ''
+    });
+  }
+  try {
+    const updated = updateUserProfile(claims.sub, {
+      name: req.body.name,
+      username: req.body.username,
+      picture: req.body.picture,
+      showStatsInProfile: req.body.showStatsInProfile
+    });
+    res.json({
+      success: true,
+      user: serializePrivateUser(updated)
+    });
+  } catch (err) {
+    throw new HttpError(err.message || 'Gagal memperbarui profil', 400);
+  }
+});
+
+router.delete('/user/account', (req, res) => {
+  const claims = requireUserAuth(req);
+  deleteUserAccount(claims.sub);
+  res.json({ success: true });
+});
+
+router.get('/user/public/:identifier', (req, res) => {
+  const identifier = String(req.params.identifier || '').trim();
+  if (!identifier) {
+    throw new HttpError('identifier required', 400);
+  }
+  const profile = getPublicUserProfile(identifier);
+  if (!profile) {
+    throw new HttpError('Profil publik tidak ditemukan', 404);
+  }
+  res.json({
+    success: true,
+    profile
+  });
+});
+
+router.post('/sync/pc-pair', (req, res) => {
+  const claims = requireUserAuth(req);
+  const pair = createPcSyncPair(claims.sub);
+  res.json({
+    success: true,
+    ...pair
+  });
+});
+
+router.post('/sync/pc-pair/claim', (req, res) => {
+  const claims = requireUserAuth(req);
+  const code = String(req.body?.code || '').trim().toUpperCase();
+  if (!code) {
+    throw new HttpError('Kode QR PC wajib diisi', 400);
+  }
+  const user = getUserById(claims.sub) || {
+    id: claims.sub,
+    name: claims.name,
+    username: '',
+    picture: ''
+  };
+  const updated = completePcSyncPair(code, user);
+  if (!updated) {
+    throw new HttpError('Kode QR sinkron tidak ditemukan atau kedaluwarsa', 404);
+  }
+  res.json({
+    success: true,
+    ...updated
+  });
+});
+
+router.get('/sync/pc-pair/:code', (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const pair = getPcSyncPair(code);
+  if (!pair) {
+    throw new HttpError('Kode QR sinkron tidak ditemukan atau kedaluwarsa', 404);
+  }
+  res.json({
+    success: true,
+    ...pair
   });
 });
 
@@ -290,6 +424,7 @@ router.get('/user/sync', (req, res) => {
       savedPlaylists: [],
       pinnedSpeedDial: [],
       recentlyPlayed: [],
+      playCounts: {},
       streakData: null,
       updatedAt: null
     }
@@ -332,3 +467,4 @@ router.get('/admin/stats', adminRateLimit, requireAdminAuth, (req, res) => {
 });
 
 export default router;
+

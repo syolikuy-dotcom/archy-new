@@ -11,6 +11,7 @@ import '../../state/auth_provider.dart';
 import '../../state/library_provider.dart';
 import '../../state/settings_provider.dart';
 import '../widgets/app_update_sheet.dart';
+import '../widgets/archys_profile_widgets.dart';
 import '../widgets/google_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/lunarellys_logo.dart';
@@ -250,6 +251,213 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _showRestoreFromAccountSheet(BuildContext context) async {
+    final ready = await ensureSignedInWithUsernameGate(
+      context,
+      ref,
+      requireUsername: false,
+    );
+    if (!ready || !context.mounted) return;
+
+    CloudLibrarySnapshot? cloud;
+    try {
+      cloud = await ref
+          .read(libraryProvider.notifier)
+          .pullCloudSnapshotPreview();
+    } catch (err) {
+      if (!context.mounted) return;
+      showIosCenterHudToast(
+        context,
+        message: err.toString(),
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+      return;
+    }
+    if (!context.mounted) return;
+
+    final localLib = ref.read(libraryProvider);
+    final songCount = (cloud != null && cloud.likedSongs.isNotEmpty)
+        ? cloud.likedSongs.length
+        : localLib.likedSongs.length;
+    final historyCount = (cloud != null && cloud.recentlyPlayed.isNotEmpty)
+        ? cloud.recentlyPlayed.length
+        : localLib.recentlyPlayed.length;
+    final backupLabel = formatIndonesianBackupTimestamp(
+      cloud?.updatedAt ?? ref.read(authProvider).lastSyncAt,
+    );
+
+    await showLiquidGlassSheet<void>(
+      context: context,
+      maxHeightFactor: 0.62,
+      builder: (ctx) {
+        final isDark = AppColors.isDark(ctx);
+        final ink = AppColors.inkOf(ctx);
+        final sub = AppColors.subOf(ctx);
+        var restoring = false;
+
+        return StatefulBuilder(
+          builder: (sctx, setModalState) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pulihkan data dari akun?',
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.45,
+                    color: ink,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  cloud?.updatedAt != null ||
+                          ref.read(authProvider).lastSyncAt != null
+                      ? 'Dicadangkan $backupLabel'
+                      : 'Belum ada cadangan terbaru di server',
+                  style: TextStyle(fontSize: 14, color: sub),
+                ),
+                const SizedBox(height: 16),
+                IosGroupedListCard(
+                  radius: 18,
+                  dividerIndent: 52,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.library_music_outlined, size: 21, color: ink),
+                          const SizedBox(width: 14),
+                          Text(
+                            '$songCount lagu di Pustaka',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w500,
+                              color: ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(CupertinoIcons.clock, size: 21, color: ink),
+                          const SizedBox(width: 14),
+                          Text(
+                            '$historyCount riwayat putar',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w500,
+                              color: ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    'Data di ponsel ini tetap ada.',
+                    style: TextStyle(fontSize: 14, color: sub),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          isDark ? Colors.white : const Color(0xFF101216),
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: restoring
+                        ? null
+                        : () async {
+                            setModalState(() => restoring = true);
+                            try {
+                              if (cloud != null) {
+                                await ref
+                                    .read(libraryProvider.notifier)
+                                    .restoreFromCloudSnapshot(cloud);
+                              } else {
+                                await ref
+                                    .read(libraryProvider.notifier)
+                                    .syncWithCloud();
+                              }
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (context.mounted) {
+                                showIosCenterHudToast(
+                                  context,
+                                  message: 'Data akun berhasil dipulihkan',
+                                  icon: CupertinoIcons.checkmark_alt,
+                                );
+                              }
+                            } catch (err) {
+                              if (sctx.mounted) {
+                                setModalState(() => restoring = false);
+                              }
+                              if (context.mounted) {
+                                showIosCenterHudToast(
+                                  context,
+                                  message: err.toString(),
+                                  icon: CupertinoIcons.exclamationmark_circle,
+                                );
+                              }
+                            }
+                          },
+                    child: restoring
+                        ? CupertinoActivityIndicator(
+                            radius: 9,
+                            color: isDark ? Colors.black : Colors.white,
+                          )
+                        : const Text(
+                            'Pulihkan',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 44,
+                  child: TextButton(
+                    onPressed: restoring ? null : () => Navigator.pop(ctx),
+                    child: Text(
+                      'Nanti',
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _outlineNavRow(
     BuildContext context, {
     required IconData icon,
@@ -465,84 +673,215 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
               const SizedBox(height: 18),
-              const IosSectionHeader(
-                title: 'Akun Archys',
-                padding: EdgeInsets.fromLTRB(6, 0, 6, 8),
+              IosSectionHeader(
+                title: 'Akun ${AppConfig.appName}',
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
               ),
-              LiquidGlassCard(
-                radius: 22,
-                padding: const EdgeInsets.all(16),
-                child: Column(
+              if (auth.isSignedInGoogle && auth.user != null)
+                IosGroupedListCard(
+                  radius: 22,
+                  dividerIndent: 56,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF111315),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Center(
-                            child: ArchysLogo(size: 28, color: Colors.white),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                auth.isSignedInGoogle
-                                    ? auth.user!.displayName
-                                    : 'Cadangan otomatis',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                auth.isSignedInGoogle
-                                    ? '${auth.user!.email} · Sinkronisasi aktif'
-                                    : 'Playlist dan riwayat kamu tetap ada walau aplikasi dihapus.',
-                                style: TextStyle(fontSize: 13.5, height: 1.35, color: sub),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: AppColors.borderOf(context), width: 1.1),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                        ),
-                        onPressed: () async {
-                          if (auth.isSignedInGoogle) {
-                            _open(const ProfileScreen());
-                          } else {
-                            await showAuvalysAuthGateSheet(context, ref);
-                          }
-                        },
-                        icon: auth.isSignedInGoogle
-                            ? Icon(CupertinoIcons.person_crop_circle_fill_badge_checkmark, size: 19, color: ink)
-                            : const GoogleLogoIcon(size: 18),
-                        label: Text(
-                          auth.isSignedInGoogle ? 'Kelola Akun Archys' : 'Masuk dengan Google',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      leading: ArchysUserAvatar(
+                        name: auth.user!.displayName,
+                        picture: auth.user!.picture,
+                        size: 50,
+                        showArchysBadge: true,
+                      ),
+                      title: Text(
+                        auth.user!.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w700,
+                          color: ink,
                         ),
                       ),
+                      subtitle: Text(
+                        auth.user!.username.isNotEmpty
+                            ? '@${auth.user!.username}'
+                            : 'Belum ada username',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, color: sub),
+                      ),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_forward,
+                        color: sub.withAlpha(185),
+                        size: 17,
+                      ),
+                      onTap: () => _open(const ProfileScreen()),
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      leading: auth.isSyncing
+                          ? CupertinoActivityIndicator(radius: 10, color: ink)
+                          : Icon(
+                              CupertinoIcons.cloud_upload,
+                              size: 22,
+                              color: ink,
+                            ),
+                      title: Text(
+                        auth.isSyncing
+                            ? 'Mencadangkan...'
+                            : 'Cadangkan sekarang',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Terakhir dicadangkan: ${formatIndonesianBackupTimestamp(auth.lastSyncAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13.5, color: sub),
+                      ),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_forward,
+                        color: sub.withAlpha(185),
+                        size: 17,
+                      ),
+                      onTap: auth.isSyncing
+                          ? null
+                          : () async {
+                              await ref
+                                  .read(libraryProvider.notifier)
+                                  .syncWithCloud();
+                              if (!context.mounted) return;
+                              showIosCenterHudToast(
+                                context,
+                                message: 'Cadangan akun tersinkron',
+                                icon: CupertinoIcons.checkmark_alt,
+                              );
+                            },
+                    ),
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      leading: Icon(
+                        CupertinoIcons.arrow_counterclockwise_circle,
+                        size: 22,
+                        color: ink,
+                      ),
+                      title: Text(
+                        'Pulihkan dari akun',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: ink,
+                        ),
+                      ),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_forward,
+                        color: sub.withAlpha(185),
+                        size: 17,
+                      ),
+                      onTap: () => _showRestoreFromAccountSheet(context),
                     ),
                   ],
+                )
+              else
+                LiquidGlassCard(
+                  radius: 22,
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF111315),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Center(
+                              child: ArchysLogo(size: 28, color: Colors.white),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Cadangan otomatis',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Playlist dan riwayat kamu tetap ada walau aplikasi dihapus.',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    height: 1.35,
+                                    color: sub,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: AppColors.borderOf(context),
+                              width: 1.1,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          onPressed: () async {
+                            await showArchysAuthGateSheet(context, ref);
+                          },
+                          icon: const GoogleLogoIcon(size: 18),
+                          label: Text(
+                            'Masuk dengan Google',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
               const SizedBox(height: 10),
               IosGroupedListCard(
                 radius: 20,
+                dividerIndent: 56,
                 children: [
+                  _outlineNavRow(
+                    context,
+                    icon: CupertinoIcons.qrcode,
+                    title: 'Sinkron dengan ${AppConfig.appName} PC',
+                    subtitle: 'Hubungkan lewat kode QR',
+                    onTap: () => showPcSyncQrSheet(context, ref),
+                  ),
                   _outlineNavRow(
                     context,
                     icon: Icons.sensors_rounded,

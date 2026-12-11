@@ -239,7 +239,7 @@ class _ArchysEmblemPainter extends CustomPainter {
     final cy = h * 0.54;
     final t = Curves.easeOutCubic.transform(progress.clamp(0.0, 1.0));
 
-    // 1. Clean upper acoustic/headphone arch matching Auvalys mark
+    // 1. Clean upper acoustic/headphone arch matching Archys mark
     final archStroke = (w * 0.105).clamp(1.6, 12.0);
     final arcRadius = w * 0.36 * (0.76 + 0.24 * t);
     final arcRect = Rect.fromCircle(

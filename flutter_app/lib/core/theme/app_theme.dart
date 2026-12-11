@@ -140,14 +140,16 @@ class AppTheme {
       highlightColor: AppColors.lightTextPrimary.withAlpha(14),
       cupertinoOverrideTheme: const CupertinoThemeData(
         brightness: Brightness.light,
-        primaryColor: AppColors.iosBlue,
-        barBackgroundColor: Color(0xCCF2F2F7),
+        primaryColor: AppColors.lightTextPrimary,
+        primaryContrastingColor: Colors.white,
+        barBackgroundColor: Color(0xDCF5F6F8),
         scaffoldBackgroundColor: AppColors.lightBackground,
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       iconTheme: const IconThemeData(
@@ -309,7 +311,7 @@ class AppTheme {
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFFD5D8DF),
-        thickness: 0.6,
+        thickness: 0.55,
         space: 1,
       ),
       popupMenuTheme: PopupMenuThemeData(
@@ -358,14 +360,16 @@ class AppTheme {
       highlightColor: Colors.white.withAlpha(18),
       cupertinoOverrideTheme: const CupertinoThemeData(
         brightness: Brightness.dark,
-        primaryColor: Color(0xFF0A84FF),
-        barBackgroundColor: Color(0xCC000000),
+        primaryColor: Colors.white,
+        primaryContrastingColor: Colors.black,
+        barBackgroundColor: Color(0xDC0A0B0E),
         scaffoldBackgroundColor: AppColors.darkBackground,
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
           TargetPlatform.android: CupertinoPageTransitionsBuilder(),
           TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
         },
       ),
       iconTheme: const IconThemeData(
@@ -529,7 +533,7 @@ class AppTheme {
       ),
       dividerTheme: const DividerThemeData(
         color: Color(0xFF2E323D),
-        thickness: 0.6,
+        thickness: 0.55,
         space: 1,
       ),
       popupMenuTheme: PopupMenuThemeData(

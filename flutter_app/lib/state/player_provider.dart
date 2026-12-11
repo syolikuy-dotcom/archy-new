@@ -238,10 +238,20 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   bool _userPaused = false;
   bool _pausedByInterruption = false;
   bool _recoveringPlaybackError = false;
+  bool _wantsToPlay = false;
+  bool _wakeLockHeld = false;
+  String _activeTrackId = '';
+  Duration _activeTrackPosition = Duration.zero;
   DateTime _lastPosEmit = DateTime.fromMillisecondsSinceEpoch(0);
   double? _preSleepVolume;
   final Set<String> _recentAutoplayIds = <String>{};
   bool _lastIsCellular = false;
+
+  Future<void> _setWakeLock(bool enabled, {bool forceRenew = false}) async {
+    if (!forceRenew && _wakeLockHeld == enabled) return;
+    _wakeLockHeld = enabled;
+    await _ref.read(devicePermissionsProvider.notifier).setPlaybackWakeLock(enabled);
+  }
 
   Future<AudioQuality> _resolveEffectiveAudioQuality() async {
     final s = _ref.read(settingsProvider);
@@ -364,11 +374,20 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       final style = SoundStylePreset.fromString(decoded['soundStyle']?.toString());
       final locked = decoded['queueLocked'] == true;
       final restoredShuffle = settings.shufflePersists && decoded['shuffle'] == true;
+      final savedPosMs = (decoded['positionMs'] as num?)?.toInt() ?? 0;
+      final restoredPos = savedPosMs > 1000 &&
+              (fallbackDur == Duration.zero ||
+                  savedPosMs < fallbackDur.inMilliseconds - 2000)
+          ? Duration(milliseconds: savedPosMs)
+          : Duration.zero;
+      _activeTrackId = track.id;
+      _activeTrackPosition = restoredPos;
       state = state.copyWith(
         currentTrack: track,
         queue: queue,
         currentIndex: idx,
         playingContext: ctx,
+        position: restoredPos,
         duration: fallbackDur,
         playbackSpeed: speed,
         pitch: pitch,
@@ -394,6 +413,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         'queue': state.queue.take(60).map((e) => e.toJson()).toList(),
         'currentIndex': state.currentIndex.clamp(0, min(59, state.queue.length - 1)),
         'playingContext': state.playingContext,
+        'positionMs': state.position.inMilliseconds,
         'playbackSpeed': state.playbackSpeed,
         'pitch': state.pitch,
         'volume': state.volume,
@@ -419,8 +439,10 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       _audioSession = session;
       await session.configure(const AudioSessionConfiguration.music());
       _subs.add(session.becomingNoisyEventStream.listen((_) {
+        _wantsToPlay = false;
         _userPaused = true;
         _pausedByInterruption = false;
+        unawaited(_setWakeLock(false));
         _player.pause();
       }));
       _subs.add(session.interruptionEventStream.listen((event) {
@@ -465,6 +487,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
                   _ref.read(settingsProvider).autoResumeInterruption;
               _pausedByInterruption = false;
               if (shouldResume) {
+                _wantsToPlay = true;
+                unawaited(_setWakeLock(true));
                 unawaited(() async {
                   await _activateSession();
                   await _player.play();
@@ -522,7 +546,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           next.pauseAtZeroVolume &&
           state.volume <= 0.005 &&
           _player.playing) {
+        _wantsToPlay = false;
         _userPaused = true;
+        unawaited(_setWakeLock(false));
         unawaited(_player.pause().catchError((_) {}));
       }
       if (prev.normalizeVolume != next.normalizeVolume ||
@@ -554,7 +580,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       },
       onAppTaskRemoved: () {
         if (_ref.read(settingsProvider).stopOnAppClose) {
+          _wantsToPlay = false;
           _userPaused = true;
+          unawaited(_setWakeLock(false));
           _cancelCrossfade();
           unawaited(_player.pause().catchError((_) {}));
           unawaited(_mixPlayer.pause().catchError((_) {}));
@@ -576,6 +604,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       }
       if (playing) {
         _pausedByInterruption = false;
+        if (_wantsToPlay) {
+          unawaited(_setWakeLock(true));
+        }
         state = state.copyWith(
           isPlaying: true,
           isBuffering: false,
@@ -583,7 +614,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         );
       } else {
         final proc = _player.processingState;
-        final buffering = _isStartingTrack ||
+        final transitioning = _isStartingTrack || _handlingCompletion || _crossfadingNow;
+        final buffering = transitioning ||
             proc == ProcessingState.loading ||
             proc == ProcessingState.buffering;
         state = state.copyWith(
@@ -615,12 +647,25 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       onError: (Object error, StackTrace stackTrace) {
         if (_isStartingTrack || _recoveringPlaybackError) return;
         final track = state.currentTrack;
-        if (track == null || _userPaused) return;
+        if (track == null || _userPaused || !_wantsToPlay) return;
         unawaited(_recoverFromMidStreamError(track));
       },
     ));
 
     _subs.add(_player.positionStream.listen((pos) {
+      if (_isStartingTrack || _handlingCompletion) return;
+      if (pos == Duration.zero &&
+          !_player.playing &&
+          _player.processingState == ProcessingState.idle &&
+          state.position > const Duration(seconds: 1)) {
+        return;
+      }
+      final activeId = state.currentTrack?.id ?? '';
+      if (pos > const Duration(milliseconds: 500) &&
+          activeId.isNotEmpty &&
+          activeId == _activeTrackId) {
+        _activeTrackPosition = pos;
+      }
       final a = state.loopStart;
       final b = state.loopEnd;
       if (a != null && b != null && b > a && pos >= b && _player.playing) {
@@ -801,22 +846,27 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   void _onPlaybackProgressTick(Duration pos) {
     final track = state.currentTrack;
     final dur = state.duration;
-    if (track == null || !_player.playing || dur.inSeconds < 15) return;
+    if (track == null || !_player.playing || dur.inSeconds < 6) return;
 
     // Scrobble once after 50% or 45s playback
     if (_scrobbledSeq != _playSeq &&
+        dur.inSeconds >= 15 &&
         (pos.inMilliseconds >= dur.inMilliseconds * 0.5 || pos.inSeconds >= 45)) {
       _scrobbledSeq = _playSeq;
       unawaited(_ref.read(integrationsServiceProvider.notifier).scrobbleTrack(track));
     }
 
-    // Gapless / Crossfade preload at ~72%
+    // Always pre-resolve the next track before the current one ends so background
+    // transitions start immediately without stalling on network resolution.
     final s = _ref.read(settingsProvider);
+    final remainingMs = dur.inMilliseconds - pos.inMilliseconds;
+    final reachedPreloadWindow =
+        pos.inMilliseconds >= dur.inMilliseconds * 0.55 ||
+            (dur.inSeconds >= 20 && remainingMs <= 25000);
     if (!_preloadedNextForSeq &&
-        (s.gaplessPlayback || s.crossfadeSeconds > 0 || s.automixEnabled) &&
         state.repeat != RepeatSetting.one &&
         !state.stopAfterCurrentTrack &&
-        pos.inMilliseconds >= dur.inMilliseconds * 0.72) {
+        reachedPreloadWindow) {
       _preloadedNextForSeq = true;
       unawaited(_preloadNextTrackStream());
     }
@@ -832,7 +882,6 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         !state.stopAfterCurrentTrack &&
         state.hasNext &&
         state.queue.length > 1) {
-      final remainingMs = dur.inMilliseconds - pos.inMilliseconds;
       final fadeMs = (effectiveFadeSec * 1000).round();
       if (remainingMs > 650 && remainingMs <= fadeMs) {
         unawaited(_triggerCrossfadeNext(Duration(milliseconds: remainingMs)));
@@ -930,6 +979,24 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       mixStarted = false;
     }
 
+    if (!mixStarted || !mounted || seq != _playSeq || _userPaused || !_wantsToPlay) {
+      _crossfadingNow = false;
+      unawaited(_mixPlayer.stop().catchError((_) {}));
+      unawaited(_player.setVolume(_effectiveNormalizedVolume(state.volume)).catchError((_) {}));
+      if (mounted && state.automixTransitionActive) {
+        state = state.copyWith(automixTransitionActive: false);
+      }
+      if (mounted &&
+          seq == _playSeq &&
+          _wantsToPlay &&
+          !_userPaused &&
+          _player.processingState == ProcessingState.completed &&
+          !_handlingCompletion) {
+        unawaited(_handleTrackCompleted());
+      }
+      return;
+    }
+
     const totalSteps = 16;
     final stepMs = (fadeDuration.inMilliseconds ~/ totalSteps).clamp(70, 750);
     var step = 0;
@@ -943,22 +1010,21 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       }
       step += 1;
       final t = (step / totalSteps).clamp(0.0, 1.0);
-      final targetVol = state.volume;
+      final targetVol = _effectiveNormalizedVolume(state.volume);
       final outVol = (targetVol * cos(t * pi * 0.5)).clamp(0.0, 1.0);
       final inVol = (targetVol * sin(t * pi * 0.5)).clamp(0.0, 1.0);
 
       unawaited(_player.setVolume(outVol).catchError((_) {}));
-      if (mixStarted) {
-        unawaited(_mixPlayer.setVolume(inVol).catchError((_) {}));
-        if (automix) {
-          final glideSpeed = state.playbackSpeed * (matchRatio + (1.0 - matchRatio) * t);
-          unawaited(_mixPlayer.setSpeed(glideSpeed).catchError((_) {}));
-        }
+      unawaited(_mixPlayer.setVolume(inVol).catchError((_) {}));
+      if (automix) {
+        final glideSpeed = state.playbackSpeed * (matchRatio + (1.0 - matchRatio) * t);
+        unawaited(_mixPlayer.setSpeed(glideSpeed).catchError((_) {}));
       }
 
-      if (step >= totalSteps) {
+      final curCompleted = _player.processingState == ProcessingState.completed;
+      if (step >= totalSteps || curCompleted) {
         timer.cancel();
-        final handoffPos = mixStarted ? _mixPlayer.position : Duration.zero;
+        final handoffPos = _mixPlayer.position;
         unawaited(_mixPlayer.stop().catchError((_) {}));
         _crossfadingNow = false;
         await _startTrackAt(
@@ -982,7 +1048,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     if (_crossfadingNow) {
       _crossfadingNow = false;
       unawaited(_mixPlayer.stop().catchError((_) {}));
-      unawaited(_player.setVolume(state.volume).catchError((_) {}));
+      unawaited(_player.setVolume(_effectiveNormalizedVolume(state.volume)).catchError((_) {}));
       if (state.automixTransitionActive && mounted) {
         state = state.copyWith(automixTransitionActive: false);
       }
@@ -996,7 +1062,9 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
   Future<void> _recoverFromMidStreamError(MusicItem track) async {
     if (_recoveringPlaybackError) return;
     _recoveringPlaybackError = true;
-    final resumePos = state.position;
+    final resumePos = state.position > const Duration(seconds: 1)
+        ? state.position
+        : (_activeTrackId == track.id ? _activeTrackPosition : Duration.zero);
     final seq = _playSeq;
     try {
       if (track.isLocalFile && await File(track.localAudioPath!).exists()) {
@@ -1007,14 +1075,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           await File(offline!.localAudioPath!).exists()) {
         return;
       }
-      final effectiveQuality = await _resolveEffectiveAudioQuality();
-      final api = _ref.read(apiClientProvider);
-      final refreshed = await api.resolveAudioStream(
-        track.id,
-        quality: effectiveQuality,
-        forceRefresh: true,
-      );
-      if (!mounted || seq != _playSeq) return;
+      await _setWakeLock(true, forceRenew: true);
       final thumbUrl = track.bestThumbUrl(size: 500);
       final mediaItem = MediaItem(
         id: track.id,
@@ -1024,19 +1085,35 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         duration: state.duration > Duration.zero ? state.duration : null,
         artUri: thumbUrl != null ? Uri.tryParse(thumbUrl) : null,
       );
-      await _player.setAudioSource(
-        AudioSource.uri(
-          Uri.parse(refreshed.url),
-          headers: refreshed.headers,
-          tag: mediaItem,
-        ),
-        initialPosition: resumePos > Duration.zero ? resumePos : null,
-      );
-      if (!mounted || seq != _playSeq) return;
-      await _activateSession();
-      await _player.play();
-      state = state.copyWith(isBuffering: false, clearError: true);
-    } catch (_) {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (attempt > 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 600));
+            if (!mounted || seq != _playSeq || _userPaused || !_wantsToPlay) return;
+          }
+          final effectiveQuality = await _resolveEffectiveAudioQuality();
+          final api = _ref.read(apiClientProvider);
+          final refreshed = await api.resolveAudioStream(
+            track.id,
+            quality: effectiveQuality,
+            forceRefresh: true,
+          );
+          if (!mounted || seq != _playSeq || _userPaused || !_wantsToPlay) return;
+          await _player.setAudioSource(
+            AudioSource.uri(
+              Uri.parse(refreshed.url),
+              headers: refreshed.headers,
+              tag: mediaItem,
+            ),
+            initialPosition: resumePos > Duration.zero ? resumePos : null,
+          );
+          if (!mounted || seq != _playSeq || _userPaused || !_wantsToPlay) return;
+          await _activateSession();
+          await _player.play();
+          state = state.copyWith(isBuffering: false, clearError: true);
+          return;
+        } catch (_) {}
+      }
     } finally {
       _recoveringPlaybackError = false;
     }
@@ -1106,6 +1183,10 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     _preloadedNextForSeq = false;
     _userPaused = false;
     _pausedByInterruption = false;
+    _wantsToPlay = true;
+    _activeTrackId = track.id;
+    _activeTrackPosition = initialPosition ?? Duration.zero;
+    unawaited(_setWakeLock(true, forceRenew: true));
     if (!autoAdvance) {
       _consecutiveErrors = 0;
     }
@@ -1147,9 +1228,12 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     );
     _persistQueueState();
 
-    // Halt previous playback before resolving the next track to prevent completion races.
-    await _player.stop().catchError((_) {});
-    if (!mounted || seq != _playSeq) return;
+    // Silence the previous track on manual switches without stopping AudioService,
+    // so Android keeps the media foreground service alive across track transitions.
+    if (!autoAdvance && _player.playing) {
+      await _player.pause().catchError((_) {});
+      if (!mounted || seq != _playSeq) return;
+    }
 
     unawaited(_ref.read(libraryProvider.notifier).recordPlay(track));
     unawaited(_ref.read(integrationsServiceProvider.notifier).onTrackStarted(track));
@@ -1209,10 +1293,22 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           isHiRes: offline?.isHiRes ?? false,
         );
       } else {
-        final resolved = await api.resolveAudioStream(
-          track.id,
-          quality: effectiveQuality,
-        );
+        ResolvedMediaStream resolved;
+        try {
+          resolved = await api.resolveAudioStream(
+            track.id,
+            quality: effectiveQuality,
+          );
+        } catch (_) {
+          if (!mounted || seq != _playSeq) return;
+          await Future<void>.delayed(const Duration(milliseconds: 450));
+          if (!mounted || seq != _playSeq) return;
+          resolved = await api.resolveAudioStream(
+            track.id,
+            quality: effectiveQuality,
+            forceRefresh: true,
+          );
+        }
         if (!mounted || seq != _playSeq) return;
         state = state.copyWith(
           audioCodecLabel: resolved.displayCodec,
@@ -1270,6 +1366,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         automixTransitionActive: false,
         clearError: true,
       );
+      unawaited(_preloadNextTrackStream());
     } catch (err) {
       if (!mounted || seq != _playSeq) return;
       _isStartingTrack = false;
@@ -1279,20 +1376,24 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           ? err.message.trim()
           : 'Tidak dapat memutar lagu ini sekarang. Ketuk putar untuk coba lagi.';
 
-      // Only auto-skip if user explicitly enabled autoSkipOnError OR when auto-advancing between queue tracks.
-      if (settings.autoSkipOnError && queue.length > 1 && _consecutiveErrors < 2) {
+      // Auto-advance gracefully when advancing through queue tracks or when autoSkipOnError is enabled.
+      if ((autoAdvance || settings.autoSkipOnError) &&
+          queue.length > 1 &&
+          _consecutiveErrors < 3) {
         state = state.copyWith(
           isBuffering: false,
           isPlaying: false,
           automixTransitionActive: false,
           errorMessage: 'Lagu tidak tersedia — melompat ke berikutnya...',
         );
-        await Future<void>.delayed(const Duration(milliseconds: 650));
-        if (!mounted || seq != _playSeq) return;
+        await Future<void>.delayed(const Duration(milliseconds: 550));
+        if (!mounted || seq != _playSeq || _userPaused || !_wantsToPlay) return;
         await skipNext(autoAdvance: true);
         return;
       }
 
+      _wantsToPlay = false;
+      unawaited(_setWakeLock(false));
       state = state.copyWith(
         isBuffering: false,
         isPlaying: false,
@@ -1440,6 +1541,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
       }).toList();
       if (additions.isNotEmpty) {
         state = state.copyWith(queue: [...state.queue, ...additions]);
+        _preloadedNextForSeq = false;
         _persistQueueState();
       }
     } catch (_) {}
@@ -1450,12 +1552,17 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     _handlingCompletion = true;
     try {
       if (state.stopAfterCurrentTrack) {
+        _wantsToPlay = false;
+        _userPaused = true;
+        unawaited(_setWakeLock(false));
         await _player.pause();
         await _player.seek(Duration.zero);
         state = state.copyWith(stopAfterCurrentTrack: false, clearSleepTimer: true);
         return;
       }
       if (state.repeat == RepeatSetting.one) {
+        _wantsToPlay = true;
+        unawaited(_setWakeLock(true, forceRenew: true));
         await _activateSession();
         await _player.seek(Duration.zero);
         await _player.play();
@@ -1467,34 +1574,98 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     }
   }
 
+  Future<void> onAppResumed() async {
+    if (!mounted) return;
+    if (_wantsToPlay && !_userPaused) {
+      unawaited(_setWakeLock(true, forceRenew: true));
+    }
+    if (_isStartingTrack ||
+        _handlingCompletion ||
+        _crossfadingNow ||
+        _recoveringPlaybackError) {
+      return;
+    }
+    if (!_wantsToPlay || _userPaused || _pausedByInterruption) return;
+    final track = state.currentTrack;
+    if (track == null || track.id.isEmpty) return;
+
+    final proc = _player.processingState;
+    if (proc == ProcessingState.completed) {
+      await _handleTrackCompleted();
+      return;
+    }
+    if (!_player.playing && proc == ProcessingState.ready) {
+      await _activateSession();
+      await _player.play().catchError((_) {});
+      return;
+    }
+    if (!_player.playing && proc == ProcessingState.idle) {
+      final dur = state.duration;
+      final resumePos = state.position > const Duration(seconds: 1)
+          ? state.position
+          : (_activeTrackId == track.id ? _activeTrackPosition : Duration.zero);
+      if (dur > const Duration(seconds: 4) &&
+          resumePos >= dur - const Duration(seconds: 2)) {
+        await _handleTrackCompleted();
+        return;
+      }
+      await _startTrackAt(
+        track,
+        state.queue,
+        state.currentIndex.clamp(0, max(0, state.queue.length - 1)),
+        contextName: state.playingContext,
+        autoAdvance: true,
+        initialPosition: resumePos > const Duration(seconds: 1) ? resumePos : null,
+      );
+    }
+  }
+
   Future<void> togglePlayPause() async {
     final track = state.currentTrack;
     if (track == null) return;
     if (state.errorMessage != null ||
         (_player.processingState == ProcessingState.idle && !_player.playing) ||
         _player.processingState == ProcessingState.completed) {
+      final completed = _player.processingState == ProcessingState.completed &&
+          state.errorMessage == null;
+      final resumePos = completed
+          ? null
+          : (state.position > const Duration(seconds: 1)
+              ? state.position
+              : (_activeTrackId == track.id &&
+                      _activeTrackPosition > const Duration(seconds: 1)
+                  ? _activeTrackPosition
+                  : null));
       await _startTrackAt(
         track,
         state.queue,
         state.currentIndex.clamp(0, max(0, state.queue.length - 1)),
         contextName: state.playingContext,
+        initialPosition: resumePos,
       );
       return;
     }
     if (_player.playing) {
       _cancelCrossfade();
+      _wantsToPlay = false;
       _userPaused = true;
       _pausedByInterruption = false;
+      unawaited(_setWakeLock(false));
       await _player.pause();
     } else {
+      _wantsToPlay = true;
       _userPaused = false;
       _pausedByInterruption = false;
+      unawaited(_setWakeLock(true, forceRenew: true));
       await _activateSession();
       await _player.play();
     }
   }
 
   Future<void> seek(Duration position) async {
+    if (state.currentTrack?.id == _activeTrackId) {
+      _activeTrackPosition = position;
+    }
     await _player.seek(position);
   }
 
@@ -1502,7 +1673,11 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     final total = state.duration;
     final targetMs = (state.position + delta).inMilliseconds;
     final maxMs = total.inMilliseconds > 0 ? total.inMilliseconds : 1 << 30;
-    await _player.seek(Duration(milliseconds: targetMs.clamp(0, maxMs)));
+    final clamped = Duration(milliseconds: targetMs.clamp(0, maxMs));
+    if (state.currentTrack?.id == _activeTrackId) {
+      _activeTrackPosition = clamped;
+    }
+    await _player.seek(clamped);
   }
 
   void setLoopA() {
@@ -1548,8 +1723,22 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
         if (state.repeat == RepeatSetting.all) {
           nextIdx = 0;
         } else {
-          await _player.pause();
-          return;
+          final cur = state.currentTrack;
+          final s = _ref.read(settingsProvider);
+          if (cur != null &&
+              !cur.isLocalFile &&
+              (s.autoRadio || s.autoAddQueueTracks)) {
+            await _appendRadioTracks(cur.id);
+          }
+          if (state.currentIndex + 1 < state.queue.length) {
+            nextIdx = state.currentIndex + 1;
+          } else {
+            _wantsToPlay = false;
+            _userPaused = true;
+            unawaited(_setWakeLock(false));
+            await _player.pause();
+            return;
+          }
         }
       }
     }
@@ -1574,6 +1763,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
   void toggleShuffle() {
     state = state.copyWith(shuffle: !state.shuffle);
+    _preloadedNextForSeq = false;
     _persistQueueState();
   }
 
@@ -1599,6 +1789,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     }
     final insertAt = (state.currentIndex + 1).clamp(0, list.length);
     list.insert(insertAt, track);
+    _preloadedNextForSeq = false;
     state = state.copyWith(queue: list);
     _persistQueueState();
   }
@@ -1612,6 +1803,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     if (s.noDuplicatesInQueue && state.queue.any((t) => t.id == track.id)) {
       return;
     }
+    _preloadedNextForSeq = false;
     state = state.copyWith(queue: [...state.queue, track]);
     _persistQueueState();
   }
@@ -1621,6 +1813,7 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
     if (index < 0 || index >= state.queue.length || index == state.currentIndex) return;
     final list = List<MusicItem>.from(state.queue)..removeAt(index);
     final newIdx = index < state.currentIndex ? state.currentIndex - 1 : state.currentIndex;
+    _preloadedNextForSeq = false;
     state = state.copyWith(queue: list, currentIndex: newIdx);
     _persistQueueState();
   }
@@ -1767,8 +1960,10 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
           unawaited(_player.setVolume(_effectiveNormalizedVolume(restoreVol)).catchError((_) {}));
           state = state.copyWith(clearSleepTimer: true, stopAfterCurrentTrack: true);
         } else {
+          _wantsToPlay = false;
           _userPaused = true;
           _pausedByInterruption = false;
+          unawaited(_setWakeLock(false));
           _player.pause();
           final restoreVol = _preSleepVolume ?? state.volume;
           _preSleepVolume = null;
@@ -1788,6 +1983,8 @@ class PlayerNotifier extends StateNotifier<PlayerState> {
 
   @override
   void dispose() {
+    _wantsToPlay = false;
+    unawaited(_setWakeLock(false));
     _sleepTimer?.cancel();
     _crossfadeTimer?.cancel();
     _scheduleClockTimer?.cancel();

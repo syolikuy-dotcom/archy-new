@@ -1196,7 +1196,7 @@ class _DataSettingsScreenState extends ConsumerState<DataSettingsScreen> {
                       ? null
                       : () async {
                           if (!auth.isSignedInGoogle) {
-                            await showAuvalysAuthGateSheet(context, ref);
+                            await showArchysAuthGateSheet(context, ref);
                           } else {
                             setState(() => _mergingHistory = true);
                             final count = await lib.mergeYtmHistoryNow();

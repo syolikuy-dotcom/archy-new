@@ -95,6 +95,13 @@ export function apiKeyAuth(req, res, next) {
     || req.path === '/admin/overview/'
     || req.path === '/admin/app-update'
     || req.path === '/admin/app-update/'
+    || req.path === '/admin/notifications'
+    || req.path === '/admin/notifications/'
+    || req.path.startsWith('/admin/notifications/')
+    || req.path === '/notifications'
+    || req.path === '/notifications/'
+    || req.path === '/notifications/stream'
+    || req.path === '/notifications/stream/'
   ) {
     return next();
   }

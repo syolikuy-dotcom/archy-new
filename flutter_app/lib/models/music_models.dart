@@ -168,7 +168,19 @@ class MusicItem {
     return subtitle.isNotEmpty ? subtitle : 'Unknown Artist';
   }
 
+  String get displayArtist => artistDisplay;
+
+  String? get artistId {
+    for (final a in artists) {
+      final clean = a.id?.trim();
+      if (clean != null && clean.isNotEmpty) return clean;
+    }
+    return null;
+  }
+
   String? bestThumbUrl({int size = 400}) => _pickBestThumbnailUrl(thumbnails, size: size);
+
+  String? get thumbnailUrl => bestThumbUrl(size: 320);
 
   MusicItem copyWith({
     String? id,
@@ -773,33 +785,66 @@ class UserPlaylist {
 class AuthUser {
   final String id;
   final String name;
+  final String username;
   final String email;
   final String picture;
+  final bool showStatsInProfile;
+  final String? createdAt;
   final bool isGuest;
 
   const AuthUser({
     required this.id,
     required this.name,
+    this.username = '',
     this.email = '',
     this.picture = '',
+    this.showStatsInProfile = true,
+    this.createdAt,
     this.isGuest = false,
   });
 
   String get displayName => name;
 
+  String get handle => username.trim().isNotEmpty ? '@${username.trim()}' : '';
+
   String get initials {
     final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return 'L';
+    if (parts.isEmpty) return 'A';
     if (parts.length == 1) return parts.first.characters.first.toUpperCase();
     return (parts.first.characters.first + parts.last.characters.first).toUpperCase();
+  }
+
+  AuthUser copyWith({
+    String? id,
+    String? name,
+    String? username,
+    String? email,
+    String? picture,
+    bool? showStatsInProfile,
+    String? createdAt,
+    bool? isGuest,
+  }) {
+    return AuthUser(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      username: username ?? this.username,
+      email: email ?? this.email,
+      picture: picture ?? this.picture,
+      showStatsInProfile: showStatsInProfile ?? this.showStatsInProfile,
+      createdAt: createdAt ?? this.createdAt,
+      isGuest: isGuest ?? this.isGuest,
+    );
   }
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: (json['id'] ?? '').toString(),
-      name: (json['name'] ?? 'Listener').toString(),
+      name: (json['name'] ?? 'Pendengar').toString(),
+      username: (json['username'] ?? '').toString().trim().toLowerCase(),
       email: (json['email'] ?? '').toString(),
       picture: (json['picture'] ?? '').toString(),
+      showStatsInProfile: json['showStatsInProfile'] != false,
+      createdAt: json['createdAt']?.toString(),
       isGuest: json['isGuest'] == true,
     );
   }
@@ -807,8 +852,11 @@ class AuthUser {
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
+        'username': username,
         'email': email,
         'picture': picture,
+        'showStatsInProfile': showStatsInProfile,
+        if (createdAt != null) 'createdAt': createdAt,
         'isGuest': isGuest,
       };
 }
@@ -838,6 +886,7 @@ class CloudLibrarySnapshot {
   final List<MusicItem> savedPlaylists;
   final List<MusicItem> recentlyPlayed;
   final List<MusicItem> pinnedSpeedDial;
+  final Map<String, int> playCounts;
   final Map<String, dynamic>? streakData;
   final String? updatedAt;
 
@@ -849,6 +898,7 @@ class CloudLibrarySnapshot {
     this.savedPlaylists = const [],
     this.recentlyPlayed = const [],
     this.pinnedSpeedDial = const [],
+    this.playCounts = const {},
     this.streakData,
     this.updatedAt,
   });
@@ -863,6 +913,13 @@ class CloudLibrarySnapshot {
         }
       }
     }
+    final rawCounts = json['playCounts'];
+    final counts = <String, int>{};
+    if (rawCounts is Map) {
+      rawCounts.forEach((k, v) {
+        counts[k.toString()] = (v as num?)?.toInt() ?? 1;
+      });
+    }
     final rawStreak = json['streakData'];
     return CloudLibrarySnapshot(
       likedSongs: _parseMusicItemList(json['likedSongs']),
@@ -872,8 +929,221 @@ class CloudLibrarySnapshot {
       savedPlaylists: _parseMusicItemList(json['savedPlaylists']),
       recentlyPlayed: _parseMusicItemList(json['recentlyPlayed']),
       pinnedSpeedDial: _parseMusicItemList(json['pinnedSpeedDial']),
+      playCounts: counts,
       streakData: rawStreak is Map ? Map<String, dynamic>.from(rawStreak) : null,
       updatedAt: json['updatedAt']?.toString(),
+    );
+  }
+}
+
+class PublicProfileTrackStat {
+  final String id;
+  final String title;
+  final String artist;
+  final String thumbnailUrl;
+  final int plays;
+
+  const PublicProfileTrackStat({
+    required this.id,
+    required this.title,
+    required this.artist,
+    this.thumbnailUrl = '',
+    this.plays = 1,
+  });
+
+  factory PublicProfileTrackStat.fromJson(Map<String, dynamic> json) {
+    return PublicProfileTrackStat(
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? 'Lagu').toString(),
+      artist: (json['artist'] ?? '').toString(),
+      thumbnailUrl: (json['thumbnailUrl'] ?? '').toString(),
+      plays: (json['plays'] as num?)?.toInt() ??
+          (json['playCount'] as num?)?.toInt() ??
+          1,
+    );
+  }
+}
+
+class PublicProfileArtistStat {
+  final String id;
+  final String name;
+  final String thumbnailUrl;
+  final int plays;
+
+  const PublicProfileArtistStat({
+    required this.id,
+    required this.name,
+    this.thumbnailUrl = '',
+    this.plays = 1,
+  });
+
+  factory PublicProfileArtistStat.fromJson(Map<String, dynamic> json) {
+    return PublicProfileArtistStat(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Artis').toString(),
+      thumbnailUrl: (json['thumbnailUrl'] ?? '').toString(),
+      plays: (json['plays'] as num?)?.toInt() ??
+          (json['playCount'] as num?)?.toInt() ??
+          1,
+    );
+  }
+}
+
+class PublicProfileStats {
+  final int streakDays;
+  final int longestStreak;
+  final int totalActiveDays;
+  final int last30Minutes;
+  final int totalMinutes;
+  final int totalPlays;
+  final List<PublicProfileTrackStat> topTracks;
+  final List<PublicProfileArtistStat> topArtists;
+
+  const PublicProfileStats({
+    this.streakDays = 1,
+    this.longestStreak = 1,
+    this.totalActiveDays = 1,
+    this.last30Minutes = 0,
+    this.totalMinutes = 0,
+    this.totalPlays = 0,
+    this.topTracks = const [],
+    this.topArtists = const [],
+  });
+
+  factory PublicProfileStats.fromJson(Map<String, dynamic> json) {
+    final rawTracks = json['topTracks'];
+    final tracks = <PublicProfileTrackStat>[];
+    if (rawTracks is List) {
+      for (final item in rawTracks) {
+        if (item is Map) {
+          tracks.add(PublicProfileTrackStat.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    final rawArtists = json['topArtists'];
+    final artists = <PublicProfileArtistStat>[];
+    if (rawArtists is List) {
+      for (final item in rawArtists) {
+        if (item is Map) {
+          artists.add(PublicProfileArtistStat.fromJson(Map<String, dynamic>.from(item)));
+        }
+      }
+    }
+    final streak = (json['streakDays'] as num?)?.toInt() ??
+        (json['currentStreak'] as num?)?.toInt() ??
+        1;
+    final mins = (json['last30Minutes'] as num?)?.toInt() ??
+        (json['totalMinutes'] as num?)?.toInt() ??
+        (json['totalListeningMinutes'] as num?)?.toInt() ??
+        0;
+    return PublicProfileStats(
+      streakDays: streak,
+      longestStreak: (json['longestStreak'] as num?)?.toInt() ?? streak,
+      totalActiveDays: (json['totalActiveDays'] as num?)?.toInt() ?? 1,
+      last30Minutes: mins,
+      totalMinutes: (json['totalMinutes'] as num?)?.toInt() ?? mins,
+      totalPlays: (json['totalPlays'] as num?)?.toInt() ?? 0,
+      topTracks: tracks,
+      topArtists: artists,
+    );
+  }
+}
+
+class PublicUserProfile {
+  final String id;
+  final String name;
+  final String username;
+  final String picture;
+  final String createdAt;
+  final bool showStatsInProfile;
+  final PublicProfileStats? stats;
+
+  const PublicUserProfile({
+    required this.id,
+    required this.name,
+    this.username = '',
+    this.picture = '',
+    this.createdAt = '',
+    this.showStatsInProfile = true,
+    this.stats,
+  });
+
+  factory PublicUserProfile.fromJson(Map<String, dynamic> json) {
+    final rawStats = json['stats'];
+    return PublicUserProfile(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Pendengar').toString(),
+      username: (json['username'] ?? '').toString(),
+      picture: (json['picture'] ?? '').toString(),
+      createdAt: (json['createdAt'] ?? '').toString(),
+      showStatsInProfile: json['showStatsInProfile'] != false,
+      stats: rawStats is Map
+          ? PublicProfileStats.fromJson(Map<String, dynamic>.from(rawStats))
+          : null,
+    );
+  }
+}
+
+class PcSyncPairInfo {
+  final String code;
+  final String qrUri;
+  final String expiresAt;
+  final bool claimed;
+
+  const PcSyncPairInfo({
+    required this.code,
+    required this.qrUri,
+    this.expiresAt = '',
+    this.claimed = false,
+  });
+
+  factory PcSyncPairInfo.fromJson(Map<String, dynamic> json) {
+    return PcSyncPairInfo(
+      code: (json['code'] ?? '').toString(),
+      qrUri: (json['qrUri'] ?? json['qrPayload'] ?? '').toString(),
+      expiresAt: (json['expiresAt'] ?? '').toString(),
+      claimed: json['claimed'] == true || json['status'] == 'linked',
+    );
+  }
+}
+
+class ServerNotificationItem {
+  final String id;
+  final String type;
+  final String title;
+  final String body;
+  final String version;
+  final int buildCode;
+  final String apkUrl;
+  final String roomCode;
+  final String createdAt;
+  final int createdAtMs;
+
+  const ServerNotificationItem({
+    required this.id,
+    this.type = 'announcement',
+    required this.title,
+    this.body = '',
+    this.version = '',
+    this.buildCode = 0,
+    this.apkUrl = '',
+    this.roomCode = '',
+    this.createdAt = '',
+    this.createdAtMs = 0,
+  });
+
+  factory ServerNotificationItem.fromJson(Map<String, dynamic> json) {
+    return ServerNotificationItem(
+      id: (json['id'] ?? '').toString(),
+      type: (json['type'] ?? 'announcement').toString(),
+      title: (json['title'] ?? 'Archys Music').toString(),
+      body: (json['body'] ?? '').toString(),
+      version: (json['version'] ?? '').toString(),
+      buildCode: (json['buildCode'] as num?)?.toInt() ?? 0,
+      apkUrl: (json['apkUrl'] ?? '').toString(),
+      roomCode: (json['roomCode'] ?? '').toString(),
+      createdAt: (json['createdAt'] ?? '').toString(),
+      createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -949,26 +1219,256 @@ class AppUpdateInfo {
   }
 }
 
+class ListenTogetherMember {
+  final String id;
+  final String name;
+  final String username;
+  final String picture;
+  final bool isHost;
+
+  const ListenTogetherMember({
+    this.id = '',
+    required this.name,
+    this.username = '',
+    this.picture = '',
+    this.isHost = false,
+  });
+
+  factory ListenTogetherMember.fromJson(Map<String, dynamic> json) {
+    return ListenTogetherMember(
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Pendengar').toString(),
+      username: (json['username'] ?? '').toString(),
+      picture: (json['picture'] ?? '').toString(),
+      isHost: json['isHost'] == true,
+    );
+  }
+}
+
+class ListenTogetherRequestItem {
+  final String id;
+  final MusicItem track;
+  final String requestedBy;
+  final String requestedUsername;
+  final int createdAtMs;
+
+  const ListenTogetherRequestItem({
+    required this.id,
+    required this.track,
+    required this.requestedBy,
+    this.requestedUsername = '',
+    this.createdAtMs = 0,
+  });
+
+  factory ListenTogetherRequestItem.fromJson(Map<String, dynamic> json) {
+    final rawTrack = json['track'];
+    return ListenTogetherRequestItem(
+      id: (json['id'] ?? '').toString(),
+      track: rawTrack is Map
+          ? MusicItem.fromJson(Map<String, dynamic>.from(rawTrack))
+          : const MusicItem(id: '', title: 'Lagu'),
+      requestedBy: (json['requestedBy'] ?? 'Pendengar').toString(),
+      requestedUsername: (json['requestedUsername'] ?? '').toString(),
+      createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class ListenTogetherChatMessage {
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String senderUsername;
+  final String senderPicture;
+  final String text;
+  final String type;
+  final int createdAtMs;
+
+  const ListenTogetherChatMessage({
+    required this.id,
+    this.senderId = '',
+    required this.senderName,
+    this.senderUsername = '',
+    this.senderPicture = '',
+    required this.text,
+    this.type = 'text',
+    this.createdAtMs = 0,
+  });
+
+  factory ListenTogetherChatMessage.fromJson(Map<String, dynamic> json) {
+    return ListenTogetherChatMessage(
+      id: (json['id'] ?? '').toString(),
+      senderId: (json['senderId'] ?? '').toString(),
+      senderName: (json['senderName'] ?? 'Pendengar').toString(),
+      senderUsername: (json['senderUsername'] ?? '').toString(),
+      senderPicture: (json['senderPicture'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+      type: (json['type'] ?? 'text').toString(),
+      createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class GlobalChatReply {
+  final String id;
+  final String senderName;
+  final String text;
+
+  const GlobalChatReply({
+    required this.id,
+    required this.senderName,
+    required this.text,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'senderName': senderName,
+        'text': text,
+      };
+
+  factory GlobalChatReply.fromJson(Map<String, dynamic> json) {
+    return GlobalChatReply(
+      id: (json['id'] ?? '').toString(),
+      senderName: (json['senderName'] ?? '').toString(),
+      text: (json['text'] ?? '').toString(),
+    );
+  }
+}
+
+class GlobalChatRoomInvite {
+  final String roomCode;
+  final String roomName;
+  final String hostUsername;
+  final String trackTitle;
+  final String trackArtist;
+  final String trackThumb;
+  final int memberCount;
+
+  const GlobalChatRoomInvite({
+    required this.roomCode,
+    required this.roomName,
+    this.hostUsername = '',
+    this.trackTitle = '',
+    this.trackArtist = '',
+    this.trackThumb = '',
+    this.memberCount = 1,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'roomCode': roomCode,
+        'roomName': roomName,
+        'hostUsername': hostUsername,
+        'trackTitle': trackTitle,
+        'trackArtist': trackArtist,
+        'trackThumb': trackThumb,
+        'memberCount': memberCount,
+      };
+
+  factory GlobalChatRoomInvite.fromJson(Map<String, dynamic> json) {
+    return GlobalChatRoomInvite(
+      roomCode: (json['roomCode'] ?? '').toString(),
+      roomName: (json['roomName'] ?? '').toString(),
+      hostUsername: (json['hostUsername'] ?? '').toString(),
+      trackTitle: (json['trackTitle'] ?? '').toString(),
+      trackArtist: (json['trackArtist'] ?? '').toString(),
+      trackThumb: (json['trackThumb'] ?? '').toString(),
+      memberCount: (json['memberCount'] as num?)?.toInt() ?? 1,
+    );
+  }
+}
+
+class GlobalChatMessage {
+  final String id;
+  final String senderId;
+  final String senderName;
+  final String senderUsername;
+  final String senderPicture;
+  final String type;
+  final String text;
+  final GlobalChatReply? replyTo;
+  final GlobalChatRoomInvite? roomInvite;
+  final int createdAtMs;
+
+  const GlobalChatMessage({
+    required this.id,
+    this.senderId = '',
+    required this.senderName,
+    this.senderUsername = '',
+    this.senderPicture = '',
+    this.type = 'text',
+    this.text = '',
+    this.replyTo,
+    this.roomInvite,
+    this.createdAtMs = 0,
+  });
+
+  factory GlobalChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawReply = json['replyTo'];
+    final rawInvite = json['roomInvite'];
+    return GlobalChatMessage(
+      id: (json['id'] ?? '').toString(),
+      senderId: (json['senderId'] ?? '').toString(),
+      senderName: (json['senderName'] ?? 'Pendengar').toString(),
+      senderUsername: (json['senderUsername'] ?? '').toString(),
+      senderPicture: (json['senderPicture'] ?? '').toString(),
+      type: (json['type'] ?? 'text').toString(),
+      text: (json['text'] ?? '').toString(),
+      replyTo: rawReply is Map
+          ? GlobalChatReply.fromJson(Map<String, dynamic>.from(rawReply))
+          : null,
+      roomInvite: rawInvite is Map
+          ? GlobalChatRoomInvite.fromJson(Map<String, dynamic>.from(rawInvite))
+          : null,
+      createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class ListenTogetherRoom {
   final String roomCode;
+  final String name;
   final String hostToken;
+  final String hostId;
   final String hostName;
+  final String hostUsername;
+  final bool isPublic;
+  final bool allowAllControl;
+  final bool allowRequests;
+  final int memberCount;
   final List<String> members;
+  final List<ListenTogetherMember> memberProfiles;
   final MusicItem? currentTrack;
+  final List<MusicItem> queue;
+  final List<ListenTogetherRequestItem> requests;
+  final List<ListenTogetherChatMessage> messages;
   final bool isPlaying;
   final int positionMs;
   final int updatedAtMs;
 
   const ListenTogetherRoom({
     required this.roomCode,
+    this.name = '',
     this.hostToken = '',
+    this.hostId = '',
     this.hostName = 'Host',
+    this.hostUsername = '',
+    this.isPublic = false,
+    this.allowAllControl = false,
+    this.allowRequests = true,
+    this.memberCount = 1,
     this.members = const [],
+    this.memberProfiles = const [],
     this.currentTrack,
+    this.queue = const [],
+    this.requests = const [],
+    this.messages = const [],
     this.isPlaying = false,
     this.positionMs = 0,
     this.updatedAtMs = 0,
   });
+
+  String get effectiveName =>
+      name.trim().isNotEmpty ? name.trim() : 'Ruang $hostName';
 
   factory ListenTogetherRoom.fromJson(Map<String, dynamic> json) {
     final rawMembers = json['members'];
@@ -980,16 +1480,61 @@ class ListenTogetherRoom {
         }
       }
     }
+    final rawProfiles = json['memberProfiles'];
+    final memberProfiles = <ListenTogetherMember>[];
+    if (rawProfiles is List) {
+      for (final p in rawProfiles) {
+        if (p is Map) {
+          memberProfiles.add(
+            ListenTogetherMember.fromJson(Map<String, dynamic>.from(p)),
+          );
+        }
+      }
+    }
+    final rawReqs = json['requests'];
+    final requests = <ListenTogetherRequestItem>[];
+    if (rawReqs is List) {
+      for (final r in rawReqs) {
+        if (r is Map) {
+          requests.add(
+            ListenTogetherRequestItem.fromJson(Map<String, dynamic>.from(r)),
+          );
+        }
+      }
+    }
+    final rawMsgs = json['messages'];
+    final messages = <ListenTogetherChatMessage>[];
+    if (rawMsgs is List) {
+      for (final msg in rawMsgs) {
+        if (msg is Map) {
+          messages.add(
+            ListenTogetherChatMessage.fromJson(Map<String, dynamic>.from(msg)),
+          );
+        }
+      }
+    }
     MusicItem? track;
     if (json['track'] is Map) {
       track = MusicItem.fromJson(Map<String, dynamic>.from(json['track'] as Map));
     }
     return ListenTogetherRoom(
       roomCode: (json['roomCode'] ?? json['code'] ?? '').toString(),
+      name: (json['name'] ?? '').toString(),
       hostToken: (json['hostToken'] ?? '').toString(),
+      hostId: (json['hostId'] ?? '').toString(),
       hostName: (json['hostName'] ?? 'Host').toString(),
+      hostUsername: (json['hostUsername'] ?? '').toString(),
+      isPublic: json['isPublic'] == true,
+      allowAllControl: json['allowAllControl'] == true,
+      allowRequests: json['allowRequests'] != false,
+      memberCount: (json['memberCount'] as num?)?.toInt() ??
+          (memberProfiles.isNotEmpty ? memberProfiles.length : members.length),
       members: members,
+      memberProfiles: memberProfiles,
       currentTrack: track,
+      queue: _parseMusicItemList(json['queue']),
+      requests: requests,
+      messages: messages,
       isPlaying: json['isPlaying'] == true,
       positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
       updatedAtMs: (json['updatedAt'] as num?)?.toInt() ?? 0,

@@ -147,9 +147,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
     final fallbackUser = AuthUser(
       id: 'google_pending',
-      name: uri.queryParameters['name'] ?? 'Google Listener',
+      name: uri.queryParameters['name'] ?? 'Pendengar Archys',
+      username: uri.queryParameters['username'] ?? '',
       email: uri.queryParameters['email'] ?? '',
       picture: uri.queryParameters['picture'] ?? '',
+      showStatsInProfile: uri.queryParameters['showStats'] != 'false',
       isGuest: false,
     );
 
@@ -175,6 +177,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
         state = state.copyWith(user: user, sessionToken: token);
       }
     } catch (_) {}
+  }
+
+  Future<void> refreshCurrentUser() async {
+    final token = state.sessionToken;
+    if (token == null || token.isEmpty || token == 'ytm-local-session') return;
+    await _refreshProfile(token);
   }
 
   Future<void> _persistSession({required AuthUser user, String? token}) async {
@@ -249,6 +257,28 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final cleanEmail = (email ?? '').trim();
     final cleanName = (name ?? '').trim();
     final cleanPic = (picture ?? '').trim();
+    final api = _ref.read(apiClientProvider);
+
+    try {
+      final session = await api.createYtmSession(
+        email: cleanEmail.isNotEmpty ? cleanEmail : null,
+        name: cleanName.isNotEmpty ? cleanName : null,
+        picture: cleanPic.isNotEmpty ? cleanPic : null,
+        accountKey: accountKey,
+      );
+      if (session.token.isNotEmpty) {
+        await _persistSession(user: session.user, token: session.token);
+        state = state.copyWith(
+          user: session.user,
+          sessionToken: session.token,
+          onboardingCompleted: true,
+          initialPromptSeen: true,
+          isAuthenticating: false,
+          clearError: true,
+        );
+        return;
+      }
+    } catch (_) {}
 
     final localUser = AuthUser(
       id: cleanEmail.isNotEmpty
@@ -270,6 +300,56 @@ class AuthNotifier extends StateNotifier<AuthState> {
       isAuthenticating: false,
       clearError: true,
     );
+  }
+
+  Future<({bool available, String normalized, String? reason})>
+      checkUsernameAvailability(String candidate) async {
+    return _ref.read(apiClientProvider).checkUsernameAvailability(
+          candidate,
+          token: state.sessionToken,
+        );
+  }
+
+  Future<AuthUser> updateProfile({
+    String? name,
+    String? username,
+    String? picture,
+    bool? showStatsInProfile,
+  }) async {
+    final current = state.user;
+    final token = state.sessionToken;
+    if (token != null && token.isNotEmpty && token != 'ytm-local-session') {
+      final updated = await _ref.read(apiClientProvider).updateUserProfile(
+            token,
+            name: name,
+            username: username,
+            picture: picture,
+            showStatsInProfile: showStatsInProfile,
+          );
+      await _persistSession(user: updated, token: token);
+      state = state.copyWith(user: updated, clearError: true);
+      return updated;
+    }
+    if (current != null) {
+      final localUpdated = current.copyWith(
+        name: name ?? current.name,
+        username: username != null ? username.trim().toLowerCase() : current.username,
+        picture: picture ?? current.picture,
+        showStatsInProfile: showStatsInProfile ?? current.showStatsInProfile,
+      );
+      await _persistSession(user: localUpdated, token: token);
+      state = state.copyWith(user: localUpdated, clearError: true);
+      return localUpdated;
+    }
+    throw const MusicApiException('Silakan masuk terlebih dahulu.');
+  }
+
+  Future<void> deleteAccount() async {
+    final token = state.sessionToken;
+    if (token != null && token.isNotEmpty && token != 'ytm-local-session') {
+      await _ref.read(apiClientProvider).deleteUserAccount(token);
+    }
+    await signOut();
   }
 
   Future<void> continueAsGuest() async {
