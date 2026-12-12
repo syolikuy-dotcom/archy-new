@@ -30,6 +30,7 @@ class MusicApiClient {
       BaseOptions(
         baseUrl: this.baseUrl,
         connectTimeout: const Duration(seconds: 12),
+        sendTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 25),
         headers: {
           'Accept': 'application/json',
@@ -331,6 +332,12 @@ class MusicApiClient {
       if (raw is Map) {
         final msg = (raw['error'] ?? raw['message'] ?? '').toString().trim();
         if (msg.isNotEmpty) {
+          if (status == 401 && msg.toLowerCase() == 'unauthorized') {
+            return const MusicApiException(
+              'Akses server ditolak (HTTP 401). Periksa autentikasi atau coba masuk ulang.',
+              statusCode: 401,
+            );
+          }
           return MusicApiException(msg, statusCode: status);
         }
       } else if (raw is String) {
@@ -347,21 +354,61 @@ class MusicApiClient {
           } catch (_) {}
         }
         if (status != null) {
-          return MusicApiException('Server responded with status HTTP $status', statusCode: status);
+          return MusicApiException('Server merespons dengan status HTTP $status', statusCode: status);
         }
       }
+      if (status == 401) {
+        return const MusicApiException(
+          'Sesi server tidak valid atau akses ditolak (HTTP 401).',
+          statusCode: 401,
+        );
+      }
+      if (status == 403) {
+        return const MusicApiException(
+          'Akses diblokir sementara oleh server atau firewall (HTTP 403).',
+          statusCode: 403,
+        );
+      }
+      if (status == 429) {
+        return const MusicApiException(
+          'Terlalu banyak permintaan. Tunggu beberapa detik lalu coba lagi.',
+          statusCode: 429,
+        );
+      }
       if (err.type == DioExceptionType.connectionTimeout ||
+          err.type == DioExceptionType.sendTimeout ||
           err.type == DioExceptionType.receiveTimeout) {
         return const MusicApiException(
           'Koneksi timeout. Periksa jaringan internet atau server Dengar Bersama.',
         );
       }
+      final underlying = err.error?.toString() ?? '';
+      if (err.type == DioExceptionType.connectionError ||
+          err.error is SocketException ||
+          underlying.contains('SocketException') ||
+          underlying.contains('HandshakeException')) {
+        return const MusicApiException(
+          'Gagal terhubung ke server Archys. Periksa koneksi internet atau coba lagi.',
+        );
+      }
+      final fallbackMsg = (err.message ?? '').trim();
       return MusicApiException(
-        err.message ?? 'Network request failed. Please try again.',
+        fallbackMsg.isNotEmpty
+            ? fallbackMsg
+            : 'Permintaan jaringan gagal. Silakan coba lagi.',
         statusCode: status,
       );
     }
     return MusicApiException(err.toString());
+  }
+
+  bool _isTransientNetworkError(Object err) {
+    if (err is! DioException) return false;
+    return err.type == DioExceptionType.connectionError ||
+        err.type == DioExceptionType.connectionTimeout ||
+        err.type == DioExceptionType.sendTimeout ||
+        (err.type == DioExceptionType.unknown &&
+            (err.error is SocketException || err.error is HttpException));
   }
 
   Future<Map<String, dynamic>> _getJson(
@@ -370,23 +417,37 @@ class MusicApiClient {
     Map<String, dynamic>? headers,
     Dio? client,
   }) async {
-    try {
-      final res = await (client ?? _dio).get<dynamic>(
-        path,
-        queryParameters: query,
-        options: headers != null ? Options(headers: headers) : null,
-      );
-      final map = _asMap(res.data);
-      if (map['success'] == false) {
-        throw MusicApiException(
-          (map['error'] ?? map['message'] ?? 'Request failed').toString(),
-          statusCode: res.statusCode,
+    final target = client ?? _dio;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final mergedHeaders = attempt == 0
+            ? headers
+            : <String, dynamic>{
+                if (headers != null) ...headers,
+                'Connection': 'close',
+              };
+        final res = await target.get<dynamic>(
+          path,
+          queryParameters: query,
+          options: mergedHeaders != null ? Options(headers: mergedHeaders) : null,
         );
+        final map = _asMap(res.data);
+        if (map['success'] == false) {
+          throw MusicApiException(
+            (map['error'] ?? map['message'] ?? 'Request failed').toString(),
+            statusCode: res.statusCode,
+          );
+        }
+        return map;
+      } catch (err) {
+        if (attempt == 0 && _isTransientNetworkError(err)) {
+          await Future.delayed(const Duration(milliseconds: 250));
+          continue;
+        }
+        throw _toApiError(err);
       }
-      return map;
-    } catch (err) {
-      throw _toApiError(err);
     }
+    throw const MusicApiException('Permintaan jaringan gagal. Silakan coba lagi.');
   }
 
   Future<Map<String, dynamic>> _sendJson(
@@ -396,23 +457,37 @@ class MusicApiClient {
     Map<String, dynamic>? headers,
     Dio? client,
   }) async {
-    try {
-      final res = await (client ?? _dio).request<dynamic>(
-        path,
-        data: body,
-        options: Options(method: method, headers: headers),
-      );
-      final map = _asMap(res.data);
-      if (map['success'] == false) {
-        throw MusicApiException(
-          (map['error'] ?? map['message'] ?? 'Request failed').toString(),
-          statusCode: res.statusCode,
+    final target = client ?? _dio;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final mergedHeaders = attempt == 0
+            ? headers
+            : <String, dynamic>{
+                if (headers != null) ...headers,
+                'Connection': 'close',
+              };
+        final res = await target.request<dynamic>(
+          path,
+          data: body,
+          options: Options(method: method, headers: mergedHeaders),
         );
+        final map = _asMap(res.data);
+        if (map['success'] == false) {
+          throw MusicApiException(
+            (map['error'] ?? map['message'] ?? 'Request failed').toString(),
+            statusCode: res.statusCode,
+          );
+        }
+        return map;
+      } catch (err) {
+        if (attempt == 0 && _isTransientNetworkError(err)) {
+          await Future.delayed(const Duration(milliseconds: 250));
+          continue;
+        }
+        throw _toApiError(err);
       }
-      return map;
-    } catch (err) {
-      throw _toApiError(err);
     }
+    throw const MusicApiException('Permintaan jaringan gagal. Silakan coba lagi.');
   }
 
   Map<String, String> _userHeaders([String? token]) {

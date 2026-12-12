@@ -58,7 +58,7 @@ export const config = {
   trustProxy: resolveTrustProxy(),
   apiKeys: readKeys(),
   rateLimitWindowMs: readInt(['RATE_LIMIT_WINDOW_MS'], 60000, 1000, 3600000),
-  rateLimitMax: readInt(['RATE_LIMIT_MAX'], 300, 1, 10000),
+  rateLimitMax: readInt(['RATE_LIMIT_MAX'], 600, 1, 10000),
   cacheTtlMs: readInt(['CACHE_TTL_MS'], 300000, 1000, 3600000),
   cacheMaxEntries: readInt(['CACHE_MAX_ENTRIES'], 500, 10, 100000),
   defaultRegion: (process.env.DEFAULT_REGION || 'ID').slice(0, 2).toUpperCase(),
@@ -71,7 +71,7 @@ export const config = {
   sessionSecret: resolvePersistentSecret(),
   googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
   googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
-  publicBaseUrl: (process.env.PUBLIC_BASE_URL || process.env.APP_URL || '').trim().replace(/\/+$/, ''),
+  publicBaseUrl: (process.env.PUBLIC_BASE_URL || process.env.PUBLIC_URL || process.env.APP_URL || '').trim().replace(/\/+$/, ''),
   adminPasscode: (process.env.ADMIN_PASSCODE || '').trim(),
   publicDocs: process.env.PUBLIC_DOCS === 'true'
 };

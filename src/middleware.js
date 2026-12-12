@@ -1,5 +1,11 @@
 import crypto from 'node:crypto';
-import { config, authEnabled, verifyWebToken, adminConfigured, verifyAdminPasscode } from './config.js';
+import { config, authEnabled, verifyWebToken, verifyUserToken, adminConfigured, verifyAdminPasscode } from './config.js';
+
+function resolveClientIp(req) {
+  const cfIp = req.get('cf-connecting-ip')?.split(',')[0]?.trim();
+  if (cfIp) return cfIp;
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
 
 function createRateLimiter({ windowMs, max, prefix }) {
   const buckets = new Map();
@@ -7,7 +13,7 @@ function createRateLimiter({ windowMs, max, prefix }) {
 
   return function limiter(req, res, next) {
     const now = Date.now();
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const ip = resolveClientIp(req);
     const key = `${prefix}:${ip}`;
 
     if (now - lastSweep > windowMs || buckets.size > 10000) {
@@ -49,13 +55,13 @@ export const rateLimit = createRateLimiter({
 
 export const strictAuthRateLimit = createRateLimiter({
   windowMs: 5 * 60 * 1000,
-  max: 25,
+  max: 45,
   prefix: 'auth'
 });
 
 export const adminRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 40,
+  max: 60,
   prefix: 'admin'
 });
 
@@ -77,29 +83,50 @@ function timingSafeEqual(a, b) {
 
 export function apiKeyAuth(req, res, next) {
   if (!authEnabled()) return next();
+  const reqPath = req.path || '';
   if (
-    req.path === '/health'
-    || req.path === '/node/info'
-    || req.path === '/node/info/'
-    || req.path === '/app/update'
-    || req.path === '/app/update/'
-    || req.path === '/app/heartbeat'
-    || req.path === '/app/heartbeat/'
-    || req.path === '/auth/google/start'
-    || req.path === '/auth/google/callback'
-    || req.path === '/auth/google/callback/'
-    || req.path === '/admin/verify'
-    || req.path === '/admin/stats'
-    || req.path === '/admin/routes'
-    || req.path === '/admin/overview'
-    || req.path === '/admin/overview/'
-    || req.path.startsWith('/admin/')
-    || req.path === '/notifications'
-    || req.path === '/notifications/'
-    || req.path === '/notifications/stream'
-    || req.path === '/notifications/stream/'
+    reqPath === '/health'
+    || reqPath === '/node/info'
+    || reqPath === '/node/info/'
+    || reqPath === '/app/update'
+    || reqPath === '/app/update/'
+    || reqPath === '/app/heartbeat'
+    || reqPath === '/app/heartbeat/'
+    || reqPath === '/auth/status'
+    || reqPath === '/auth/status/'
+    || reqPath === '/auth/google/start'
+    || reqPath === '/auth/google/callback'
+    || reqPath === '/auth/google/callback/'
+    || reqPath === '/auth/ytm-session'
+    || reqPath === '/auth/ytm-session/'
+    || reqPath === '/auth/me'
+    || reqPath === '/auth/me/'
+    || reqPath.startsWith('/user/')
+    || reqPath.startsWith('/sync/')
+    || reqPath === '/listen-together'
+    || reqPath.startsWith('/listen-together/')
+    || reqPath === '/admin/verify'
+    || reqPath === '/admin/stats'
+    || reqPath === '/admin/routes'
+    || reqPath === '/admin/overview'
+    || reqPath === '/admin/overview/'
+    || reqPath.startsWith('/admin/')
+    || reqPath === '/notifications'
+    || reqPath === '/notifications/'
+    || reqPath === '/notifications/stream'
+    || reqPath === '/notifications/stream/'
   ) {
     return next();
+  }
+
+  const userToken = req.get('x-user-token')
+    || (req.get('authorization')?.startsWith('Bearer ') ? req.get('authorization').slice(7).trim() : null)
+    || null;
+  if (userToken) {
+    const userClaims = verifyUserToken(String(userToken));
+    if (userClaims && userClaims.sub) {
+      return next();
+    }
   }
 
   const webToken = req.get('x-web-token') || req.query.web_token || null;

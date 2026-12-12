@@ -18,6 +18,7 @@
     capsHint: byId('capsHint'),
     loginSubmitBtn: byId('loginSubmitBtn'),
 
+    globalQuickSearch: byId('globalQuickSearch'),
     topSyncBtn: byId('topSyncBtn'),
     breadcrumbPage: byId('breadcrumbPage'),
     serverMetaLine: byId('serverMetaLine'),
@@ -28,6 +29,7 @@
 
     sseOverviewMeta: byId('sseOverviewMeta'),
     runtimeArchLabel: byId('runtimeArchLabel'),
+    kpiOAuthChip: byId('kpiOAuthChip'),
     memGaugeCircle: byId('memGaugeCircle'),
     memGaugePct: byId('memGaugePct'),
     memHeapLabel: byId('memHeapLabel'),
@@ -148,13 +150,13 @@
     diagnostics: 'Diagnostik & Endpoint REST'
   };
 
-  const topNavBtns = Array.from(document.querySelectorAll('.topnav-link[data-page]'));
+  const subNavBtns = Array.from(document.querySelectorAll('.sl-subnav-btn[data-page]'));
   const bottomNavBtns = Array.from(document.querySelectorAll('.bottom-tab-btn[data-page]'));
   const pageViews = Array.from(document.querySelectorAll('.page-view'));
   const releaseTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-reltab]'));
   const communityTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-commtab]'));
 
-  // Ephemeral credential in memory only (never stored in Web Storage or Cookies).
+  // Ephemeral credential kept strictly in runtime memory (no Web Storage / Cookies).
   let adminPasscode = '';
   let pollTimer = null;
   let formHydrated = false;
@@ -222,6 +224,17 @@
     el.textContent = message;
   }
 
+  function showAuthNotice(el, message, kind) {
+    if (!el) return;
+    if (!message) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.className = `auth-notice ${kind || 'error'}`.trim();
+    el.textContent = message;
+  }
+
   function clearNode(node) {
     if (!node) return;
     while (node.firstChild) node.removeChild(node.firstChild);
@@ -270,6 +283,13 @@
     return { table, tbody };
   }
 
+  function createTag(text, tone) {
+    const span = document.createElement('span');
+    span.className = tone ? `sl-tag ${tone}` : 'sl-tag';
+    span.textContent = String(text || '');
+    return span;
+  }
+
   function switchPage(nextPage, syncHash = true) {
     if (!PAGE_TITLES[nextPage]) nextPage = 'overview';
     activePage = nextPage;
@@ -282,7 +302,7 @@
     }
     els.breadcrumbPage.textContent = PAGE_TITLES[nextPage];
 
-    topNavBtns.forEach((btn) => {
+    subNavBtns.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.page === nextPage);
     });
     bottomNavBtns.forEach((btn) => {
@@ -316,7 +336,7 @@
     els.commPanelReports.classList.toggle('hidden', activeCommunityTab !== 'reports');
   }
 
-  topNavBtns.forEach((btn) => {
+  subNavBtns.forEach((btn) => {
     btn.addEventListener('click', () => switchPage(btn.dataset.page));
   });
   bottomNavBtns.forEach((btn) => {
@@ -340,8 +360,63 @@
     if (PAGE_TITLES[hash]) switchPage(hash, false);
   });
 
+  // Solare "/" shortcut for quick search jump & cross-page filter sync
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== '/' || !adminPasscode) return;
+    const tag = (document.activeElement?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    ev.preventDefault();
+    if (els.globalQuickSearch) {
+      els.globalQuickSearch.focus();
+      els.globalQuickSearch.select();
+    }
+  });
+
+  if (els.globalQuickSearch) {
+    els.globalQuickSearch.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      const q = (els.globalQuickSearch.value || '').trim().toLowerCase();
+      if (!q) return;
+      if (q.startsWith('/api') || q.includes('route') || q.includes('diag') || q.includes('oauth')) {
+        els.routeSearchInput.value = q;
+        switchPage('diagnostics');
+        renderRoutesTable();
+      } else if (q.includes('user') || q.includes('@') || q.includes('pengguna') || q.includes('db') || q.includes('json')) {
+        els.userSearchInput.value = q;
+        switchPage('data');
+        renderUsersTable(cachedUsers);
+      } else if (q.includes('apk') || q.includes('push') || q.includes('rilis') || q.includes('notif')) {
+        switchPage('releases');
+      } else if (q.includes('ruang') || q.includes('chat') || q.includes('obrolan') || q.includes('lapor')) {
+        els.commSearchInput.value = q;
+        switchPage('community');
+        if (latestOverview) {
+          renderRoomsTable(latestOverview.listenTogether?.rooms);
+          renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
+          renderReportsTable(latestOverview.reports);
+        }
+      } else {
+        els.commSearchInput.value = q;
+        els.userSearchInput.value = q;
+        els.routeSearchInput.value = q;
+        if (activePage === 'community' && latestOverview) {
+          renderRoomsTable(latestOverview.listenTogether?.rooms);
+          renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
+          renderReportsTable(latestOverview.reports);
+        } else if (activePage === 'data') {
+          renderUsersTable(cachedUsers);
+        } else if (activePage === 'diagnostics') {
+          renderRoutesTable();
+        } else {
+          switchPage('data');
+          renderUsersTable(cachedUsers);
+        }
+      }
+    });
+  }
+
   /* =========================================================
-     OVERVIEW TELEMETRY GAUGES, SPARKLINE & FEED
+     OVERVIEW TELEMETRY METERS, GAUGE, SPARKLINE & FEED
      ========================================================= */
   function renderMemoryAndCache(server) {
     const heapUsed = Math.max(0, Number(server.memoryMb) || 0);
@@ -352,21 +427,22 @@
     const circumference = 389.56;
     const offset = circumference - (circumference * heapPct) / 100;
     els.memGaugeCircle.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    els.memGaugeCircle.setAttribute('stroke', heapPct >= 90 ? '#ef4444' : '#f26419');
     els.memGaugePct.textContent = `${heapPct}%`;
 
     els.memHeapLabel.textContent = `${heapUsed.toFixed(1)} / ${heapTotal.toFixed(1)} MB`;
-    els.memHeapBar.style.width = `${heapPct}%`;
+    els.memHeapBar.style.width = `${Math.max(2, heapPct)}%`;
 
     const rssRatio = Math.min(100, Math.round((rss / Math.max(rss, 512)) * 100));
     els.memRssLabel.textContent = `${rss.toFixed(1)} MB`;
-    els.memRssBar.style.width = `${rssRatio}%`;
+    els.memRssBar.style.width = `${Math.max(2, rssRatio)}%`;
 
     const cache = server.cache || {};
     const cSize = Number(cache.size) || 0;
     const cMax = Math.max(1, Number(cache.maxEntries) || 500);
     const cPct = Math.min(100, Math.round((cSize / cMax) * 100));
-    els.cacheBarLabel.textContent = `${cSize} / ${cMax} entri · Hit ${cache.hitRate || '0%'}`;
-    els.cacheBarFill.style.width = `${cPct}%`;
+    els.cacheBarLabel.textContent = `${cSize} / ${cMax} · Hit ${cache.hitRate || '0%'}`;
+    els.cacheBarFill.style.width = `${Math.max(2, cPct)}%`;
   }
 
   function pushTelemetrySample(server, clients) {
@@ -378,7 +454,7 @@
     if (telemetryHistory.length === 1) {
       els.sparkMeta.textContent = `Sampel awal: ${heap.toFixed(1)} MB · ${active} klien aktif`;
       els.sparkLinePath.setAttribute('d', 'M 0 28 L 600 28');
-      els.sparkAreaPath.setAttribute('d', 'M 0 28 L 600 28 L 600 44 L 0 44 Z');
+      els.sparkAreaPath.setAttribute('d', 'M 0 28 L 600 28 L 600 46 L 0 46 Z');
       return;
     }
 
@@ -386,21 +462,21 @@
     const minH = Math.max(0, Math.min(...heaps) - 2);
     const maxH = Math.max(minH + 4, Math.max(...heaps) + 2);
     const w = 600;
-    const h = 40;
+    const h = 42;
     const coords = telemetryHistory.map((p, idx) => {
       const x = (idx / (telemetryHistory.length - 1)) * w;
-      const y = h - ((p.heap - minH) / (maxH - minH)) * 34 - 3;
+      const y = h - ((p.heap - minH) / (maxH - minH)) * 34 - 4;
       return [Number(x.toFixed(1)), Number(y.toFixed(1))];
     });
 
     const lineD = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt[0]} ${pt[1]}`).join(' ');
-    const areaD = `${lineD} L ${w} 44 L 0 44 Z`;
+    const areaD = `${lineD} L ${w} 46 L 0 46 Z`;
     els.sparkLinePath.setAttribute('d', lineD);
     els.sparkAreaPath.setAttribute('d', areaD);
-    els.sparkMeta.textContent = `${telemetryHistory.length} sampel sesi · Rentang ${minH.toFixed(1)}–${maxH.toFixed(1)} MB`;
+    els.sparkMeta.textContent = `${telemetryHistory.length} sampel · ${minH.toFixed(1)}–${maxH.toFixed(1)} MB`;
   }
 
-  function renderDistributionBars(container, mapObj, emptyMsg, isCyan) {
+  function renderDistributionBars(container, mapObj, emptyMsg, isSoft) {
     clearNode(container);
     const entries = Object.entries(mapObj || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
     if (entries.length === 0) {
@@ -414,22 +490,28 @@
 
       const item = document.createElement('div');
       const head = document.createElement('div');
-      head.className = 'dist-item-head';
+      head.className = 'meter-head';
+
       const nameSpan = document.createElement('span');
       nameSpan.className = 'mono';
+      nameSpan.style.fontSize = '12.5px';
+      nameSpan.style.color = 'var(--sl-text)';
       nameSpan.textContent = label;
+
       const valSpan = document.createElement('span');
       valSpan.className = 'mono';
-      valSpan.style.color = '#a8b6c4';
+      valSpan.style.fontSize = '12px';
+      valSpan.style.color = 'var(--sl-text-2)';
       valSpan.textContent = `${num} (${pct}%)`;
+
       head.appendChild(nameSpan);
       head.appendChild(valSpan);
 
       const track = document.createElement('div');
-      track.className = 'bar-track';
+      track.className = 'meter-track';
       const fill = document.createElement('div');
-      fill.className = isCyan ? 'bar-fill cyan' : 'bar-fill';
-      fill.style.width = `${pct}%`;
+      fill.className = isSoft ? 'meter-fill soft' : 'meter-fill';
+      fill.style.width = `${Math.max(2, pct)}%`;
       track.appendChild(fill);
 
       item.appendChild(head);
@@ -492,6 +574,7 @@
       row.addEventListener('click', () => switchPage(ev.page));
 
       const left = document.createElement('div');
+      left.style.minWidth = '0';
       const title = document.createElement('div');
       title.className = 'feed-title';
       title.textContent = ev.title;
@@ -581,28 +664,27 @@
       const tr = document.createElement('tr');
 
       const typeTd = document.createElement('td');
-      const stateEl = document.createElement('span');
-      stateEl.className = n.type === 'update' ? 'state-label ok' : (n.type === 'announcement' ? 'state-label info' : 'state-label muted');
-      stateEl.textContent = n.type || 'info';
-      typeTd.appendChild(stateEl);
+      const tone = n.type === 'update' ? 'ok' : (n.type === 'announcement' ? 'accent' : '');
+      typeTd.appendChild(createTag(n.type || 'info', tone));
       tr.appendChild(typeTd);
 
       const contentTd = document.createElement('td');
       const titleEl = document.createElement('div');
-      titleEl.style.fontWeight = '700';
+      titleEl.style.fontWeight = '600';
       titleEl.textContent = n.title || '-';
       contentTd.appendChild(titleEl);
       if (n.body) {
         const bodyEl = document.createElement('div');
         bodyEl.style.fontSize = '12px';
-        bodyEl.style.color = '#a8b6c4';
+        bodyEl.style.color = 'var(--sl-text-2)';
         bodyEl.textContent = n.body;
         contentTd.appendChild(bodyEl);
       }
       tr.appendChild(contentTd);
 
       const safeApk = safeHttpUrl(n.apkUrl);
-      appendCell(tr, safeApk || '-', 'mono');
+      const urlTd = appendCell(tr, safeApk || '-', 'mono');
+      urlTd.style.overflowWrap = 'anywhere';
       appendCell(tr, formatTime(n.createdAt), 'mono');
 
       const actionTd = document.createElement('td');
@@ -664,7 +746,7 @@
 
     if (list.length === 0) {
       els.roomsTableWrap.appendChild(
-        buildEmptyState(q ? 'Tidak ada ruang yang cocok dengan kata kunci pencarian.' : 'Belum ada ruang Dengar Bersama yang aktif saat ini.')
+        buildEmptyState(q ? 'Tidak ada ruang yang cocok dengan pencarian.' : 'Belum ada ruang Dengar Bersama yang aktif.')
       );
       return;
     }
@@ -676,11 +758,11 @@
 
       const hostTd = document.createElement('td');
       const rName = document.createElement('div');
-      rName.style.fontWeight = '700';
+      rName.style.fontWeight = '600';
       rName.textContent = r.name || `Ruang ${r.hostName || 'Host'}`;
       const rHost = document.createElement('div');
       rHost.style.fontSize = '11.5px';
-      rHost.style.color = '#a8b6c4';
+      rHost.style.color = 'var(--sl-text-2)';
       rHost.textContent = r.hostUsername ? `${r.hostName || 'Host'} · @${r.hostUsername}` : (r.hostName || 'Host');
       hostTd.appendChild(rName);
       hostTd.appendChild(rHost);
@@ -698,17 +780,14 @@
       const tQueue = document.createElement('div');
       tQueue.className = 'mono';
       tQueue.style.fontSize = '11px';
-      tQueue.style.color = '#6c7a88';
+      tQueue.style.color = 'var(--sl-text-3)';
       tQueue.textContent = `${r.queueCount || 0} antrean · ${r.isPublic === false ? 'Privat' : 'Publik'}`;
       trackTd.appendChild(tTitle);
       trackTd.appendChild(tQueue);
       tr.appendChild(trackTd);
 
       const stTd = document.createElement('td');
-      const stLbl = document.createElement('span');
-      stLbl.className = r.isPlaying ? 'state-label ok' : 'state-label muted';
-      stLbl.textContent = r.isPlaying ? 'Memutar' : 'Dijeda';
-      stTd.appendChild(stLbl);
+      stTd.appendChild(createTag(r.isPlaying ? 'Memutar' : 'Dijeda', r.isPlaying ? 'ok' : ''));
       tr.appendChild(stTd);
 
       appendCell(tr, formatTime(r.updatedAt), 'mono');
@@ -759,22 +838,21 @@
 
       const sTd = document.createElement('td');
       const sName = document.createElement('div');
-      sName.style.fontWeight = '700';
+      sName.style.fontWeight = '600';
       sName.textContent = m.senderName || 'Listener';
       const sHandle = document.createElement('div');
       sHandle.className = 'mono';
       sHandle.style.fontSize = '11px';
-      sHandle.style.color = '#6c7a88';
+      sHandle.style.color = 'var(--sl-text-3)';
       sHandle.textContent = m.senderUsername ? `@${m.senderUsername}` : (m.senderId || '-');
       sTd.appendChild(sName);
       sTd.appendChild(sHandle);
       tr.appendChild(sTd);
 
       const typeTd = document.createElement('td');
-      const typeLbl = document.createElement('span');
-      typeLbl.className = m.type === 'room_invite' ? 'state-label ok' : (m.type === 'track_share' ? 'state-label info' : 'state-label muted');
-      typeLbl.textContent = m.type === 'room_invite' ? 'Undangan' : (m.type === 'track_share' ? 'Lagu' : 'Teks');
-      typeTd.appendChild(typeLbl);
+      const tone = m.type === 'room_invite' ? 'ok' : (m.type === 'track_share' ? 'accent' : '');
+      const lbl = m.type === 'room_invite' ? 'Undangan' : (m.type === 'track_share' ? 'Lagu' : 'Teks');
+      typeTd.appendChild(createTag(lbl, tone));
       tr.appendChild(typeTd);
 
       const bodyTd = document.createElement('td');
@@ -787,7 +865,7 @@
         const invEl = document.createElement('div');
         invEl.className = 'mono';
         invEl.style.fontSize = '11px';
-        invEl.style.color = '#34f5a4';
+        invEl.style.color = 'var(--sl-ok)';
         invEl.textContent = `Ruang ${m.roomInvite.roomCode}: ${m.roomInvite.roomName || ''}`;
         bodyTd.appendChild(invEl);
       }
@@ -795,7 +873,7 @@
         const trkEl = document.createElement('div');
         trkEl.className = 'mono';
         trkEl.style.fontSize = '11px';
-        trkEl.style.color = '#38bdf8';
+        trkEl.style.color = 'var(--sl-accent-2)';
         trkEl.textContent = `Lagu: ${m.track.title}${m.track.artist ? ` — ${m.track.artist}` : ''}`;
         bodyTd.appendChild(trkEl);
       }
@@ -929,17 +1007,11 @@
       appendCell(tr, st.filename || '-', 'mono');
 
       const diskTd = document.createElement('td');
-      const diskLbl = document.createElement('span');
-      diskLbl.className = st.exists ? 'state-label ok' : 'state-label warn';
-      diskLbl.textContent = st.exists ? 'Tersimpan di disk' : 'Hanya memori';
-      diskTd.appendChild(diskLbl);
+      diskTd.appendChild(createTag(st.exists ? 'Tersimpan di disk' : 'Hanya memori', st.exists ? 'ok' : 'amber'));
       tr.appendChild(diskTd);
 
       const bakTd = document.createElement('td');
-      const bakLbl = document.createElement('span');
-      bakLbl.className = st.backupExists ? 'state-label info' : 'state-label muted';
-      bakLbl.textContent = st.backupExists ? 'Siap (.bak)' : 'Belum ada';
-      bakTd.appendChild(bakLbl);
+      bakTd.appendChild(createTag(st.backupExists ? 'Siap (.bak)' : 'Belum ada', st.backupExists ? 'accent' : ''));
       tr.appendChild(bakTd);
 
       appendCell(tr, String(st.recordCount ?? 0), 'num-cell');
@@ -981,7 +1053,8 @@
       const tr = document.createElement('tr');
       const displayLabel = u.username ? `${u.name || 'Listener'} (@${u.username})` : (u.name || 'Listener');
       appendCell(tr, displayLabel);
-      appendCell(tr, u.email || '-', 'mono');
+      const emailTd = appendCell(tr, u.email || '-', 'mono');
+      emailTd.style.overflowWrap = 'anywhere';
       appendCell(tr, String(u.likedSongsCount ?? 0), 'num-cell');
       appendCell(tr, String(u.playlistsCount ?? 0), 'num-cell');
       appendCell(tr, String(u.followedArtistsCount ?? 0), 'num-cell');
@@ -1018,14 +1091,13 @@
     list.forEach((r) => {
       const tr = document.createElement('tr');
       const methodTd = document.createElement('td');
-      const mSpan = document.createElement('span');
       const mUpper = String(r.method || 'GET').toUpperCase();
-      mSpan.className = mUpper === 'GET' ? 'state-label ok' : (mUpper === 'DELETE' ? 'state-label danger' : 'state-label info');
-      mSpan.textContent = mUpper;
-      methodTd.appendChild(mSpan);
+      const tone = mUpper === 'GET' ? 'ok' : (mUpper === 'DELETE' ? 'red' : 'accent');
+      methodTd.appendChild(createTag(mUpper, tone));
       tr.appendChild(methodTd);
 
-      appendCell(tr, r.path || '-', 'mono');
+      const pathTd = appendCell(tr, r.path || '-', 'mono');
+      pathTd.style.overflowWrap = 'anywhere';
       appendCell(tr, r.description || '-');
       tbody.appendChild(tr);
     });
@@ -1073,10 +1145,11 @@
     const gc = data.globalChat || {};
     const reports = Array.isArray(data.reports) ? data.reports : [];
 
-    els.serverMetaLine.textContent = `${s.service || 'Archys'} v${s.version || '5.0.0'} · Region ${s.region || 'ID'}`;
+    els.serverMetaLine.textContent = `${s.service || 'Archys'} v${s.version || '5.0.0'} · ${s.region || 'ID'}`;
     els.lastSyncText.textContent = `Sync ${new Date().toLocaleTimeString('id-ID')}`;
     els.sseOverviewMeta.textContent = `${data.sseClients ?? 0} stream SSE terhubung`;
     els.runtimeArchLabel.textContent = `${s.nodeVersion || 'node'} · ${s.platform || 'linux'}`;
+    els.kpiOAuthChip.textContent = `OAuth: ${s.googleOAuthConfigured ? 'Siap' : 'Off'}`;
 
     renderMemoryAndCache(s);
     pushTelemetrySample(s, c);
@@ -1123,7 +1196,7 @@
     renderUsersTable(cachedUsers);
 
     els.diagApiAuthState.textContent = s.authRequired ? 'API Key Diperlukan' : 'Terbuka (Tanpa API Key)';
-    els.diagOAuthDocsState.textContent = `OAuth: ${s.googleOAuthConfigured ? 'Siap' : 'Belum'} · Docs: ${nodeInfoSnapshot?.publicDocs ? 'Publik' : 'Khusus Admin'}`;
+    els.diagOAuthDocsState.textContent = `OAuth: ${s.googleOAuthConfigured ? 'Siap' : 'Belum'} · Docs: ${nodeInfoSnapshot?.publicDocs ? 'Publik' : 'Admin'}`;
     els.diagCallbackUrl.textContent = nodeInfoSnapshot?.callbackUrl || `${s.publicBaseUrl || window.location.origin}/api/auth/google/callback`;
   }
 
@@ -1170,7 +1243,7 @@
     els.dashboardView.classList.add('hidden');
     els.gateView.classList.remove('hidden');
     showNotice(els.dashBanner, '');
-    if (reason) showNotice(els.gateError, reason, 'error');
+    if (reason) showAuthNotice(els.gateError, reason, 'error');
   }
 
   async function adminFetch(path, options = {}) {
@@ -1272,7 +1345,7 @@
       els.gateNodeVersion.textContent = `${info.service || 'Archys'} v${info.version || '5.0.0'}`;
       els.gateNodeRegion.textContent = `${info.region || 'ID'} · ${info.authRequired ? 'API Key ON' : 'Open'}`;
       els.gateNodeUptime.textContent = formatUptime(info.uptime);
-      els.gateOAuthReady.textContent = info.googleOAuthConfigured ? 'Terkonfigurasi' : 'Belum disetel';
+      els.gateOAuthReady.textContent = info.googleOAuthConfigured ? 'Siap' : 'Belum disetel';
       if (info.adminConfigured === false) {
         els.gateConfigWarn.classList.remove('hidden');
       }
@@ -1287,7 +1360,7 @@
   els.togglePassBtn.addEventListener('click', () => {
     const nextType = els.passcodeInput.type === 'password' ? 'text' : 'password';
     els.passcodeInput.type = nextType;
-    els.togglePassBtn.textContent = nextType === 'password' ? 'Lihat' : 'Sembunyi';
+    els.togglePassBtn.textContent = nextType === 'password' ? 'Lihat' : 'Tutup';
   });
 
   ['keydown', 'keyup'].forEach((evt) => {
@@ -1302,10 +1375,10 @@
     ev.preventDefault();
     const candidate = els.passcodeInput.value.trim();
     if (!candidate) {
-      showNotice(els.gateError, 'Masukkan Admin Passcode terlebih dahulu.', 'error');
+      showAuthNotice(els.gateError, 'Masukkan Admin Passcode terlebih dahulu.', 'error');
       return;
     }
-    showNotice(els.gateError, '');
+    showAuthNotice(els.gateError, '');
     els.loginSubmitBtn.disabled = true;
     els.loginSubmitBtn.textContent = 'Memverifikasi...';
     adminPasscode = candidate;
@@ -1326,7 +1399,7 @@
       const msg = err.status === 403
         ? 'Admin Passcode salah atau belum disetel di server.'
         : (err.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : err.message);
-      showNotice(els.gateError, msg, 'error');
+      showAuthNotice(els.gateError, msg, 'error');
     } finally {
       els.loginSubmitBtn.disabled = false;
       els.loginSubmitBtn.textContent = 'Masuk ke Konsol';
@@ -1365,7 +1438,7 @@
       await navigator.clipboard.writeText(urlText);
       showNotice(els.dashBanner, 'URL Callback Google OAuth disalin ke clipboard.', 'ok');
     } catch {
-      showNotice(els.dashBanner, 'Gagal menyalin otomatis. Silakan salin teks URL secara manual.', 'warn');
+      showNotice(els.dashBanner, 'Gagal menyalin otomatis. Silakan salin URL secara manual.', 'warn');
     }
   });
 

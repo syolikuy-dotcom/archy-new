@@ -108,10 +108,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       lastSyncAt: lastSync,
     );
 
-    if (token != null &&
-        token.isNotEmpty &&
-        token != 'ytm-local-session') {
-      unawaited(_refreshProfile(token));
+    if (token != null && token.isNotEmpty) {
+      if (token == 'ytm-local-session' && savedUser != null && !savedUser.isGuest) {
+        unawaited(ensureBackendSession());
+      } else if (token != 'ytm-local-session') {
+        unawaited(_refreshProfile(token));
+      }
     }
   }
 
@@ -179,9 +181,65 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {}
   }
 
+  Future<bool> ensureBackendSession() async {
+    final user = state.user;
+    if (user == null || user.isGuest) return false;
+    final token = state.sessionToken;
+    if (token != null && token.isNotEmpty && token != 'ytm-local-session') {
+      return true;
+    }
+    try {
+      final api = _ref.read(apiClientProvider);
+      final session = await api.createYtmSession(
+        email: user.email.contains('@') ? user.email : null,
+        name: user.name.trim().isNotEmpty ? user.name.trim() : null,
+        picture: user.picture.trim().isNotEmpty ? user.picture.trim() : null,
+        accountKey: user.id.isNotEmpty ? user.id : null,
+      );
+      if (session.token.isEmpty || session.token == 'ytm-local-session') {
+        return false;
+      }
+
+      var resolvedUser = session.user;
+      final wantsName = user.name.trim().isNotEmpty &&
+          user.name.trim() != resolvedUser.name.trim();
+      final wantsUsername = user.username.trim().isNotEmpty &&
+          resolvedUser.username.trim().isEmpty;
+      final wantsPicture = user.picture.trim().isNotEmpty &&
+          resolvedUser.picture.trim().isEmpty;
+      if (wantsName || wantsUsername || wantsPicture) {
+        try {
+          resolvedUser = await api.updateUserProfile(
+            session.token,
+            name: wantsName ? user.name.trim() : null,
+            username: wantsUsername ? user.username.trim().toLowerCase() : null,
+            picture: wantsPicture ? user.picture.trim() : null,
+            showStatsInProfile: user.showStatsInProfile,
+          );
+        } catch (_) {}
+      }
+
+      await _persistSession(user: resolvedUser, token: session.token);
+      state = state.copyWith(
+        user: resolvedUser,
+        sessionToken: session.token,
+        onboardingCompleted: true,
+        initialPromptSeen: true,
+        clearError: true,
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> refreshCurrentUser() async {
     final token = state.sessionToken;
-    if (token == null || token.isEmpty || token == 'ytm-local-session') return;
+    if (token == null || token.isEmpty) return;
+    if (token == 'ytm-local-session') {
+      await ensureBackendSession();
+      return;
+    }
     await _refreshProfile(token);
   }
 
@@ -317,6 +375,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     bool? showStatsInProfile,
   }) async {
     final current = state.user;
+    if (state.sessionToken == 'ytm-local-session') {
+      await ensureBackendSession();
+    }
     final token = state.sessionToken;
     if (token != null && token.isNotEmpty && token != 'ytm-local-session') {
       final updated = await _ref.read(apiClientProvider).updateUserProfile(
@@ -345,6 +406,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> deleteAccount() async {
+    if (state.sessionToken == 'ytm-local-session') {
+      await ensureBackendSession();
+    }
     final token = state.sessionToken;
     if (token != null && token.isNotEmpty && token != 'ytm-local-session') {
       await _ref.read(apiClientProvider).deleteUserAccount(token);

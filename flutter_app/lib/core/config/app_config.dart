@@ -1,10 +1,11 @@
 import 'dart:ui';
 
 class AppConfig {
+  static const String _fallbackNodeUrl = 'https://archys.wanspace.biz.id';
+
   static const String defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue:
-        'http://de1.bot-hosting.cloud:25772',
+    defaultValue: _fallbackNodeUrl,
   );
 
   static const String defaultApiKey = String.fromEnvironment(
@@ -28,7 +29,9 @@ class AppConfig {
 
   static String sanitizeCompiledUrl(String raw) {
     final trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
-    if (trimmed.isEmpty) return 'http://de1.bot-hosting.cloud:25772';
+    if (trimmed.isEmpty || trimmed.contains('de1.bot-hosting.cloud')) {
+      return _fallbackNodeUrl;
+    }
     return trimmed;
   }
 }

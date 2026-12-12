@@ -825,6 +825,12 @@ Future<bool> ensureSignedInWithUsernameGate(
   }
   if (!auth.isSignedInGoogle) return false;
 
+  if (auth.sessionToken == 'ytm-local-session') {
+    await ref.read(authProvider.notifier).ensureBackendSession();
+    if (!context.mounted) return false;
+    auth = ref.read(authProvider);
+  }
+
   if (requireUsername && (auth.user?.username.trim().isEmpty ?? true)) {
     final chosen = await showChooseUsernameDialog(
       context,

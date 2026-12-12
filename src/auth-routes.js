@@ -37,12 +37,61 @@ export function resolveBaseUrl(req) {
       // Fall back to verified request headers
     }
   }
-  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim()?.toLowerCase();
-  const rawHost = String(req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host') || 'localhost:3000').trim();
-  const host = SAFE_HOST_HEADER_RE.test(rawHost) ? rawHost : 'localhost:3000';
-  const proto = forwardedProto
+
+  let cfScheme = '';
+  const cfVisitor = req.get('cf-visitor');
+  if (cfVisitor && typeof cfVisitor === 'string') {
+    try {
+      const parsedCf = JSON.parse(cfVisitor);
+      if (parsedCf && (parsedCf.scheme === 'https' || parsedCf.scheme === 'http')) {
+        cfScheme = parsedCf.scheme;
+      }
+    } catch {}
+  }
+
+  let stdForwardedHost = '';
+  let stdForwardedProto = '';
+  const forwardedHeader = req.get('forwarded');
+  if (forwardedHeader && typeof forwardedHeader === 'string') {
+    const firstHop = forwardedHeader.split(',')[0] || '';
+    const hostMatch = firstHop.match(/host="?([^";\s]+)"?/i);
+    const protoMatch = firstHop.match(/proto="?([^";\s]+)"?/i);
+    if (hostMatch) stdForwardedHost = hostMatch[1].trim();
+    if (protoMatch) stdForwardedProto = protoMatch[1].trim().toLowerCase();
+  }
+
+  const forwardedProto = (
+    req.get('x-forwarded-proto')?.split(',')[0]?.trim()?.toLowerCase()
+    || cfScheme
+    || stdForwardedProto
+  );
+  const candidateHost = String(
+    req.get('x-forwarded-host')?.split(',')[0]?.trim()
+    || stdForwardedHost
+    || req.get('host')
+    || 'localhost:3000'
+  ).trim();
+  let host = SAFE_HOST_HEADER_RE.test(candidateHost) ? candidateHost : 'localhost:3000';
+  let proto = forwardedProto
     ? (forwardedProto === 'http' ? 'http' : 'https')
-    : (req.secure ? 'https' : (req.protocol === 'https' ? 'https' : 'http'));
+    : (req.secure || req.protocol === 'https' ? 'https' : 'http');
+
+  const isLocalHost = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
+  if (isLocalHost) {
+    const originHeader = req.get('origin') || '';
+    if (originHeader) {
+      try {
+        const parsedOrigin = new URL(originHeader);
+        if (
+          (parsedOrigin.protocol === 'http:' || parsedOrigin.protocol === 'https:')
+          && SAFE_HOST_HEADER_RE.test(parsedOrigin.host)
+        ) {
+          host = parsedOrigin.host;
+          proto = parsedOrigin.protocol === 'https:' ? 'https' : 'http';
+        }
+      } catch {}
+    }
+  }
   return `${proto}://${host}`;
 }
 

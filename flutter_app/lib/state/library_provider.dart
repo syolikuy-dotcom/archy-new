@@ -259,8 +259,17 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   }
 
   Future<String?> _resolveSyncToken({String? tokenOverride}) async {
-    final auth = _ref.read(authProvider);
-    final rawToken = tokenOverride ?? auth.sessionToken;
+    if (tokenOverride != null &&
+        tokenOverride.isNotEmpty &&
+        tokenOverride != 'ytm-local-session') {
+      return tokenOverride;
+    }
+    var auth = _ref.read(authProvider);
+    if (auth.sessionToken == 'ytm-local-session') {
+      await _ref.read(authProvider.notifier).ensureBackendSession();
+      auth = _ref.read(authProvider);
+    }
+    final rawToken = auth.sessionToken;
     if (rawToken == null || rawToken.isEmpty || rawToken == 'ytm-local-session') {
       return null;
     }

@@ -2625,6 +2625,7 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
   bool _pollInFlight = false;
   bool _roomChatExpanded = true;
   bool _pinnedDismissed = false;
+  String? _lobbyError;
   int _onlineCount = 1;
   int _activeRoomsCount = 0;
 
@@ -2747,7 +2748,13 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
   Future<void> _refreshLobbyAndChat({bool silent = false}) async {
     final api = ref.read(apiClientProvider);
     final clientId = ref.read(settingsProvider).installClientId;
-    final token = ref.read(authProvider).sessionToken;
+    var auth = ref.read(authProvider);
+    if (auth.sessionToken == 'ytm-local-session') {
+      await ref.read(authProvider.notifier).ensureBackendSession();
+      if (!mounted) return;
+      auth = ref.read(authProvider);
+    }
+    final token = auth.sessionToken;
     try {
       final roomsFuture =
           api.listListenTogetherRooms(clientId: clientId, token: token);
@@ -2773,10 +2780,17 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
         _onlineCount = roomsRes.onlineCount > chatRes.onlineCount
             ? roomsRes.onlineCount
             : (chatRes.onlineCount > 0 ? chatRes.onlineCount : 1);
+        _lobbyError = null;
         _lobbyLoading = false;
       });
-    } catch (_) {
-      if (mounted && !silent) setState(() => _lobbyLoading = false);
+    } catch (err) {
+      if (!mounted) return;
+      if (!silent || (_publicRooms.isEmpty && _globalMessages.isEmpty)) {
+        setState(() {
+          _lobbyError = err.toString();
+          _lobbyLoading = false;
+        });
+      }
     }
   }
 
@@ -4573,9 +4587,23 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
                     ),
                   ),
                   onPressed: () async {
+                    if (ref.read(authProvider).sessionToken == 'ytm-local-session') {
+                      await ref.read(authProvider.notifier).ensureBackendSession();
+                    }
                     final auth = ref.read(authProvider);
                     final token = auth.sessionToken;
-                    if (token == null || token.isEmpty) return;
+                    if (token == null ||
+                        token.isEmpty ||
+                        token == 'ytm-local-session') {
+                      if (ctx.mounted) {
+                        showIosCenterHudToast(
+                          ctx,
+                          message: 'Hubungkan akun Archys untuk mengirim undangan.',
+                          icon: CupertinoIcons.exclamationmark_circle,
+                        );
+                      }
+                      return;
+                    }
                     final currentTrack =
                         room.currentTrack ?? ref.read(playerProvider).currentTrack;
                     try {
@@ -4752,9 +4780,21 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
     if (text.isEmpty) return;
     final ok = await ensureSignedInWithUsernameGate(context, ref);
     if (!ok || !mounted) return;
-    final auth = ref.read(authProvider);
+    var auth = ref.read(authProvider);
+    if (auth.sessionToken == 'ytm-local-session') {
+      await ref.read(authProvider.notifier).ensureBackendSession();
+      if (!mounted) return;
+      auth = ref.read(authProvider);
+    }
     final token = auth.sessionToken ?? '';
-    if (token.isEmpty) return;
+    if (token.isEmpty || token == 'ytm-local-session') {
+      showIosCenterHudToast(
+        context,
+        message: 'Tidak dapat memverifikasi sesi akun ke server.',
+        icon: CupertinoIcons.exclamationmark_circle,
+      );
+      return;
+    }
     final reply = _replyTarget;
     _chatCtrl.clear();
     setState(() => _replyTarget = null);
@@ -5370,6 +5410,57 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
               padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(child: CupertinoActivityIndicator()),
             )
+          else if (filteredRooms.isEmpty && _lobbyError != null && q.isEmpty)
+            LiquidGlassCard(
+              radius: 20,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Icon(
+                    CupertinoIcons.wifi_exclamationmark,
+                    size: 36,
+                    color: AppColors.iosRed,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Gagal memuat ruang Dengar Bersama',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _lobbyError!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: sub),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor:
+                          isDark ? Colors.white : const Color(0xFF101216),
+                      foregroundColor:
+                          isDark ? const Color(0xFF101216) : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _lobbyLoading = true;
+                        _lobbyError = null;
+                      });
+                      unawaited(_refreshLobbyAndChat());
+                    },
+                    icon: const Icon(CupertinoIcons.refresh, size: 16),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            )
           else if (filteredRooms.isEmpty)
             LiquidGlassCard(
               radius: 20,
@@ -5677,24 +5768,70 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          CupertinoIcons.chat_bubble_2,
-                          size: 42,
-                          color: sub.withAlpha(140),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          _chatFilterIndex == 0
-                              ? 'Belum ada percakapan di Obrolan umum. Mulai sapa atau bagikan lagu favoritmu!'
-                              : 'Belum ada pesan untuk kategori ini.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, color: sub),
-                        ),
-                      ],
-                    ),
+                    child: _lobbyError != null
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                CupertinoIcons.wifi_exclamationmark,
+                                size: 42,
+                                color: AppColors.iosRed,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Obrolan umum belum dapat dimuat',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: ink,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                _lobbyError!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 13, color: sub),
+                              ),
+                              const SizedBox(height: 14),
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF101216),
+                                  foregroundColor: isDark
+                                      ? const Color(0xFF101216)
+                                      : Colors.white,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                                onPressed: () =>
+                                    unawaited(_refreshLobbyAndChat()),
+                                icon: const Icon(CupertinoIcons.refresh,
+                                    size: 16),
+                                label: const Text('Muat ulang'),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                CupertinoIcons.chat_bubble_2,
+                                size: 42,
+                                color: sub.withAlpha(140),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                _chatFilterIndex == 0
+                                    ? 'Belum ada percakapan di Obrolan umum. Mulai sapa atau bagikan lagu favoritmu!'
+                                    : 'Belum ada pesan untuk kategori ini.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: 14, color: sub),
+                              ),
+                            ],
+                          ),
                   ),
                 )
               : RefreshIndicator(

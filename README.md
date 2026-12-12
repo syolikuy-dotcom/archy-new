@@ -10,8 +10,8 @@ Full-stack **Archys** platform — Node.js 20+ (ESM) + Express backend for **Adm
    npm install --omit=dev && npm start
    ```
 3. Configure Environment Variables:
-   - `PORT` or `SERVER_PORT`: Automatically mapped by Pterodactyl Allocation (e.g. `25772`).
-   - `PUBLIC_BASE_URL`: Set to your node URL, e.g. `http://de1.bot-hosting.cloud:25772`.
+   - `PORT` or `SERVER_PORT`: Automatically mapped by Pterodactyl / VPS (default `3000`).
+   - `PUBLIC_BASE_URL`: Set to your node URL, e.g. `https://archys.wanspace.biz.id`.
    - `API_KEYS`: Leave empty or set comma-separated keys compiled into the Flutter APK via `--dart-define=API_KEY=...`.
    - `ADMIN_PASSCODE`: Required to unlock `/dashboard`, `/api/admin/overview`, `/api/admin/app-update`, & `/docs`.
    - `PUBLIC_DOCS`: Set `true` to make `/docs` accessible without admin passcode.
@@ -33,6 +33,6 @@ Compile the backend URL & optional API key directly at build time (no client-sid
 
 ```bash
 flutter build apk --release \
-  --dart-define=API_BASE_URL=http://de1.bot-hosting.cloud:25772 \
+  --dart-define=API_BASE_URL=https://archys.wanspace.biz.id \
   --dart-define=API_KEY=your_optional_key
 ```

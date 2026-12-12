@@ -4,77 +4,128 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Archys — Admin Console</title>
-<meta name="description" content="Multi-page administrative workspace for monitoring Archys server telemetry, APK releases, OS push broadcasts, Listen Together community, storage health, and REST diagnostics.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230A0E11'/%3E%3Cpath d='M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z' fill='%232EE89B'/%3E%3Crect x='21.25' y='10.75' width='2.8' height='11.5' rx='1.4' fill='white'/%3E%3Crect x='25.95' y='13.75' width='2.8' height='8.5' rx='1.4' fill='white'/%3E%3C/svg%3E">
+<meta name="description" content="Konsol administrasi Archys dengan tema Solare untuk memantau telemetri server, rilis APK, push OS, komunitas Dengar Bersama, penyimpanan JSON, dan diagnostik REST.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23f26419'/%3E%3Cpath d='M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z' fill='%23ffffff'/%3E%3Crect x='21.25' y='10.75' width='2.8' height='11.5' rx='1.4' fill='white'/%3E%3Crect x='25.95' y='13.75' width='2.8' height='8.5' rx='1.4' fill='white'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Mona+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #070a0d;
-    --bg-panel: #0b1117;
-    --bg-sub: #0f1720;
-    --surface: rgba(255, 255, 255, 0.045);
-    --surface-hover: rgba(255, 255, 255, 0.08);
-    --border: rgba(255, 255, 255, 0.085);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --accent: #12d88a;
-    --accent-hi: #34f5a4;
-    --accent-soft: rgba(18, 216, 138, 0.13);
-    --cyan: #38bdf8;
-    --cyan-soft: rgba(56, 189, 248, 0.13);
-    --amber: #f59e0b;
-    --amber-soft: rgba(245, 158, 11, 0.13);
-    --danger: #f43f5e;
-    --danger-soft: rgba(244, 63, 94, 0.13);
-    --fg: #f4f7f9;
-    --fg-secondary: #a8b6c4;
-    --fg-muted: #6c7a88;
-    --display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --radius-lg: 16px;
-    --radius-md: 11px;
+    color-scheme: dark;
+    --sl-50: 255 245 237;
+    --sl-100: 255 232 213;
+    --sl-200: 255 204 169;
+    --sl-300: 255 168 114;
+    --sl-400: 255 138 61;
+    --sl-500: 242 100 25;
+    --sl-600: 224 85 15;
+    --sl-700: 194 65 12;
+    --sl-800: 154 52 18;
+    --sl-900: 124 45 18;
+    --sl-on-accent: #ffffff;
+    --sl-bg: #070707;
+    --sl-panel: rgba(22, 22, 22, 0.62);
+    --sl-panel-solid: #111111;
+    --sl-panel-2: rgba(255, 255, 255, 0.025);
+    --sl-hover: rgba(255, 255, 255, 0.045);
+    --sl-line: #232323;
+    --sl-line-2: #303030;
+    --sl-text: #f5f5f4;
+    --sl-text-2: #a8a29e;
+    --sl-text-3: #6f6a66;
+    --sl-accent: rgb(var(--sl-500));
+    --sl-accent-2: rgb(var(--sl-400));
+    --sl-accent-3: rgb(var(--sl-700));
+    --sl-accent-soft: rgb(var(--sl-500) / 0.12);
+    --sl-accent-line: rgb(var(--sl-500) / 0.38);
+    --sl-ok: #22c55e;
+    --sl-warn: #f59e0b;
+    --sl-bad: #ef4444;
+    --sl-r: 12px;
+    --sl-r-sm: 8px;
+    --sl-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+    --sl-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --sans: 'Mona Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  * {
+  *, *::before, *::after {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
   }
 
   html {
+    background: var(--sl-bg);
     scroll-behavior: smooth;
-    color-scheme: dark;
-  }
-
-  body {
-    background-color: var(--bg);
-    color: var(--fg);
-    font-family: var(--body);
-    font-size: 14px;
-    line-height: 1.55;
-    -webkit-font-smoothing: antialiased;
-    min-height: 100vh;
     overflow-x: hidden;
   }
 
-  .backdrop {
+  body {
+    background: var(--sl-bg);
+    color: var(--sl-text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: 0;
+    font-feature-settings: 'ss01', 'cv11';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    left: 50%;
+    top: -42vh;
+    width: 120vw;
+    height: 80vh;
+    transform: translateX(-50%);
+    background: radial-gradient(closest-side, rgb(var(--sl-500) / 0.14), rgb(var(--sl-500) / 0.04) 55%, transparent 75%);
+    filter: blur(20px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
     position: fixed;
     inset: 0;
-    z-index: -1;
+    background-image:
+      linear-gradient(var(--sl-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--sl-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    opacity: 0.3;
+    mask-image: radial-gradient(ellipse 70% 45% at 50% 0%, #000 0%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse 70% 45% at 50% 0%, #000 0%, transparent 75%);
     pointer-events: none;
-    background:
-      radial-gradient(ellipse 68% 48% at 14% -6%, rgba(18, 216, 138, 0.16), transparent 65%),
-      radial-gradient(ellipse 56% 42% at 88% 8%, rgba(56, 189, 248, 0.14), transparent 65%),
-      radial-gradient(ellipse 55% 45% at 50% 105%, rgba(18, 216, 138, 0.08), transparent 70%),
-      radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+    z-index: 0;
+  }
+
+  ::selection {
+    background: var(--sl-accent);
+    color: #ffffff;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--sans);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
   }
 
   button, input, textarea, select {
     font: inherit;
     color: inherit;
+    min-width: 0;
   }
 
   button:focus-visible,
@@ -82,241 +133,751 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid var(--accent-hi);
+    outline: 2px solid var(--sl-accent);
     outline-offset: 2px;
   }
 
-  a {
-    color: inherit;
-    text-decoration: none;
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none !important;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield !important;
+  }
+
+  ::-webkit-scrollbar {
+    background: none;
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    background-clip: padding-box;
+    border-radius: 99px;
+    background-color: #2a2a2a;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: #3a3a3a;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
 
   .hidden { display: none !important; }
-  .mono {
+
+  .mono, code, pre, kbd {
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
   }
 
+  @keyframes sl-rise {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      filter: none;
+      transform: none;
+    }
+  }
+
+  @keyframes sl-sun-enter {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 72%) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: translate(-50%, 60%) scale(1);
+    }
+  }
+
+  @keyframes sl-sun-breathe {
+    0%, 100% { transform: translate(-50%, 60%) scale(1); opacity: 0.92; }
+    50% { transform: translate(-50%, 58%) scale(1.04); opacity: 1; }
+  }
+
+  @keyframes sl-card-enter {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.98);
+      filter: blur(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  .sl-rise > * { animation: sl-rise 0.6s var(--sl-ease) backwards; }
+  .sl-rise > *:nth-child(2) { animation-delay: 0.05s; }
+  .sl-rise > *:nth-child(3) { animation-delay: 0.1s; }
+  .sl-rise > *:nth-child(4) { animation-delay: 0.15s; }
+  .sl-rise > *:nth-child(5) { animation-delay: 0.2s; }
+  .sl-rise > *:nth-child(n+6) { animation-delay: 0.25s; }
+
   /* =========================================================
-     PORTAL / AUTHENTICATION SPLIT SCREEN
+     SOLARE SHARED PRIMITIVES (.brand-tile, .sl-card, .sl-search, .sl-copy-btn)
      ========================================================= */
-  .portal-shell {
-    min-height: 100vh;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 36px 24px 48px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 28px;
-  }
-
-  .portal-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .portal-brand {
+  .brand-tile {
     display: inline-flex;
     align-items: center;
-    gap: 11px;
-    font-family: var(--display);
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-  }
-
-  .portal-top-links {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    font-size: 13.5px;
-    color: var(--fg-secondary);
-  }
-
-  .portal-top-links a:hover {
-    color: var(--fg);
-    text-decoration: underline;
-    text-underline-offset: 5px;
-  }
-
-  .portal-grid {
-    display: grid;
-    grid-template-columns: 1.25fr 0.95fr;
-    gap: 36px;
-    align-items: stretch;
-  }
-
-  .portal-showcase {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 8px 0;
-    gap: 28px;
-  }
-
-  .portal-kicker {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--accent-hi);
-    letter-spacing: 0.02em;
-    margin-bottom: 10px;
-  }
-
-  .portal-headline {
-    font-family: var(--display);
-    font-size: clamp(2rem, 3.6vw, 3.1rem);
-    font-weight: 800;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-    max-width: 18ch;
-    background: linear-gradient(135deg, #ffffff 30%, #b8f7dc 78%, #8ae2ff 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
-
-  .portal-lead {
-    margin-top: 14px;
-    font-size: 15px;
-    color: var(--fg-secondary);
-    max-width: 56ch;
-    line-height: 1.65;
-  }
-
-  .portal-spec-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-
-  .portal-spec-cell {
-    background: rgba(11, 17, 23, 0.88);
-    padding: 16px 18px;
-  }
-
-  .portal-spec-label {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--fg-muted);
-    margin-bottom: 5px;
-  }
-
-  .portal-spec-val {
-    font-family: var(--mono);
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--fg);
-  }
-
-  .portal-cap-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 22px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-  }
-
-  .portal-cap-item h3 {
-    font-family: var(--display);
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--fg);
-    margin-bottom: 3px;
-  }
-
-  .portal-cap-item p {
-    font-size: 12.5px;
-    color: var(--fg-muted);
-    line-height: 1.5;
-  }
-
-  .gate-card {
-    background: rgba(11, 17, 23, 0.86);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    border: 1px solid var(--border-strong);
-    border-radius: 20px;
-    padding: 32px 28px;
-    display: flex;
-    flex-direction: column;
     justify-content: center;
-  }
-
-  .gate-title {
-    font-family: var(--display);
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin-bottom: 6px;
-  }
-
-  .gate-desc {
-    font-size: 13.5px;
-    color: var(--fg-secondary);
-    margin-bottom: 22px;
-  }
-
-  .portal-foot {
-    border-top: 1px solid var(--border);
-    padding-top: 16px;
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    font-size: 12px;
-    color: var(--fg-muted);
-  }
-
-  /* =========================================================
-     SHARED CONTROLS & FORMS
-     ========================================================= */
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: linear-gradient(145deg, #131c21 0%, #090d10 100%);
-    border: 1px solid rgba(52, 245, 164, 0.28);
-    display: grid;
-    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 20px -8px rgb(var(--sl-500) / 0.75);
+    color: var(--sl-on-accent);
     flex-shrink: 0;
   }
 
+  .brand-tile.lg {
+    width: 54px;
+    height: 54px;
+    border-radius: 15px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 14px 36px -8px rgb(var(--sl-500) / 0.65);
+  }
+
+  .sl-card {
+    position: relative;
+    background: var(--sl-panel);
+    border: 1px solid var(--sl-line);
+    border-radius: var(--sl-r);
+    box-shadow: var(--sl-shadow);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    min-width: 0;
+    transition: border-color 0.15s var(--sl-ease), background-color 0.15s var(--sl-ease);
+  }
+
+  .sl-card-pad {
+    padding: 18px 20px;
+  }
+
+  .sl-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 16rem;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .sl-search > svg {
+    position: absolute;
+    left: 10px;
+    width: 15px;
+    height: 15px;
+    color: var(--sl-text-3);
+    pointer-events: none;
+  }
+
+  .sl-search > input {
+    width: 100%;
+    height: 34px;
+    padding: 0 34px 0 32px;
+    font-size: 13.5px;
+    color: var(--sl-text);
+    background: var(--sl-panel);
+    border: 1px solid var(--sl-line-2);
+    border-radius: var(--sl-r-sm);
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .sl-search > input::placeholder {
+    color: var(--sl-text-3);
+  }
+
+  .sl-search > input:focus {
+    border-color: var(--sl-accent);
+    box-shadow: 0 0 0 3px var(--sl-accent-soft);
+  }
+
+  .sl-search > kbd {
+    position: absolute;
+    right: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--sl-text-2);
+    background: #161616;
+    border: 1px solid #2a2a2a;
+    pointer-events: none;
+  }
+
+  .sl-link-btn {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sl-accent-2);
+  }
+  .sl-link-btn:hover {
+    text-decoration: underline;
+  }
+
+  .sl-copy-btn {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--sl-r-sm);
+    color: var(--sl-text-2);
+    background: var(--sl-panel-2);
+    border: 1px solid var(--sl-line-2);
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+  }
+  .sl-copy-btn:hover {
+    color: var(--sl-text);
+    border-color: var(--sl-accent-line);
+    background: var(--sl-accent-soft);
+  }
+
+  /* =========================================================
+     PRE-AUTH GATE: SOLARE SUNLIT HORIZON & CRISP AUTH CARD
+     ========================================================= */
+  .auth-stage {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    width: 100%;
+    padding: 36px 18px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: linear-gradient(
+      180deg,
+      #0a0807 0%,
+      #0a0807 18%,
+      rgb(var(--sl-900)) 38%,
+      rgb(var(--sl-700)) 56%,
+      rgb(var(--sl-500)) 67%,
+      rgb(var(--sl-300)) 80%,
+      rgb(var(--sl-100)) 91%,
+      #f7f4f0 100%
+    );
+  }
+
+  .auth-stage > .sun {
+    position: absolute;
+    left: 50%;
+    bottom: 8%;
+    width: 70vmax;
+    height: 70vmax;
+    border-radius: 50%;
+    transform: translate(-50%, 60%);
+    background: radial-gradient(
+      circle,
+      rgb(var(--sl-200) / 0.78) 0%,
+      rgb(var(--sl-400) / 0.36) 30%,
+      transparent 62%
+    );
+    filter: blur(32px);
+    animation:
+      sl-sun-enter 2.6s var(--sl-ease) both,
+      sl-sun-breathe 10s ease-in-out 2.6s infinite;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .auth-logo-wrap {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 24px;
+    color: #ffffff;
+  }
+
+  .auth-wm {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #ffffff;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+  }
+
+  .auth-card {
+    position: relative;
+    z-index: 2;
+    width: min(440px, 100%);
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #1c1917;
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow:
+      0 30px 80px -30px rgba(60, 20, 5, 0.65),
+      0 0 0 1px rgba(20, 16, 12, 0.05);
+    animation: sl-card-enter 0.8s var(--sl-ease) backwards;
+    overflow: hidden;
+  }
+
+  .auth-card-body {
+    padding: 28px 28px 24px;
+  }
+
+  .auth-card h1 {
+    text-align: center;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #1c1917;
+  }
+
+  .auth-sub {
+    text-align: center;
+    color: #78716c;
+    margin: 6px 0 22px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .auth-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #44403c;
+    margin-bottom: 6px;
+  }
+
+  .auth-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 78px 0 12px;
+    border-radius: 8px;
+    border: 1px solid #e7e5e4;
+    background: #ffffff;
+    color: #1c1917;
+    font-size: 14px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .auth-input::placeholder {
+    color: #a8a29e;
+  }
+
+  .auth-input:hover {
+    border-color: #d6d3d1;
+  }
+
+  .auth-input:focus {
+    outline: none;
+    border-color: rgb(var(--sl-500));
+    box-shadow: 0 0 0 3px rgb(var(--sl-500) / 0.18);
+  }
+
+  .auth-eye-btn {
+    position: absolute;
+    right: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid #e7e5e4;
+    background: #fafaf9;
+    color: #57534e;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .auth-eye-btn:hover {
+    background: #f5f5f4;
+    color: #1c1917;
+  }
+
+  .auth-notice {
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    margin-bottom: 14px;
+    border: 1px solid transparent;
+  }
+
+  .auth-notice.warn {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+  }
+
+  .auth-notice.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #b91c1c;
+  }
+
+  .auth-caps-hint {
+    font-size: 12px;
+    color: #b45309;
+    margin: -6px 0 12px;
+  }
+
+  .auth-submit-btn {
+    width: 100%;
+    height: 42px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -8px rgb(var(--sl-500) / 0.65);
+    transition: transform 0.14s var(--sl-ease), filter 0.15s;
+  }
+
+  .auth-submit-btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .auth-submit-btn:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .auth-submit-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .auth-card-footer {
+    padding: 14px 20px;
+    background: #fafaf9;
+    border-top: 1px solid #ece9e6;
+    color: #78716c;
+    font-size: 12.5px;
+  }
+
+  .auth-node-specs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin-bottom: 10px;
+  }
+
+  .auth-spec-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .auth-spec-k {
+    font-size: 11px;
+    color: #a8a29e;
+    font-family: var(--mono);
+  }
+
+  .auth-spec-v {
+    font-size: 12px;
+    font-weight: 600;
+    color: #1c1917;
+    font-family: var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .auth-footer-links {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding-top: 8px;
+    border-top: 1px solid #ece9e6;
+  }
+
+  .auth-footer-links a {
+    color: #1c1917;
+    font-weight: 600;
+    font-size: 12.5px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #d6d3d1;
+  }
+
+  .auth-footer-links a:hover {
+    text-decoration-color: rgb(var(--sl-500));
+    color: rgb(var(--sl-600));
+  }
+
+  .auth-legal {
+    position: relative;
+    z-index: 2;
+    margin-top: 20px;
+    font-size: 12px;
+    color: #44403c;
+    text-align: center;
+    font-weight: 500;
+  }
+
+  /* =========================================================
+     SOLARE NAVIGATION BAR (56px) + STICKY SUBNAVIGATION (44px)
+     ========================================================= */
+  .app-shell {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+  }
+
+  .sl-navbar {
+    position: sticky;
+    top: 0;
+    z-index: 42;
+    background: rgba(7, 7, 7, 0.86);
+    backdrop-filter: saturate(140%) blur(14px);
+    -webkit-backdrop-filter: saturate(140%) blur(14px);
+    border-bottom: 1px solid var(--sl-line);
+  }
+
+  .sl-navbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    height: 3.5rem;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sl-nav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .sl-nav-wordmark {
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--sl-text);
+  }
+
+  .sl-nav-meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--sl-text-2);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--sl-line);
+    white-space: nowrap;
+  }
+
+  .sl-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 99px;
+    flex-shrink: 0;
+    background: var(--sl-ok);
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15), 0 0 10px rgba(34, 197, 94, 0.6);
+  }
+
+  .sl-status-dot.warn {
+    background: var(--sl-warn);
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+  }
+
+  .sl-nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .sl-subnav {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 40;
+    width: 100%;
+    background: rgba(7, 7, 7, 0.72);
+    backdrop-filter: saturate(140%) blur(14px);
+    -webkit-backdrop-filter: saturate(140%) blur(14px);
+    border-bottom: 1px solid var(--sl-line);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .sl-subnav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sl-subnav-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .sl-subnav-tabs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .sl-subnav-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    color: var(--sl-text-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 0.15s;
+  }
+
+  .sl-subnav-btn:hover {
+    color: var(--sl-text);
+  }
+
+  .sl-subnav-btn.active {
+    color: var(--sl-text);
+    font-weight: 600;
+  }
+
+  .sl-subnav-btn.active::after {
+    content: '';
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--sl-accent);
+    box-shadow: 0 0 12px rgb(var(--sl-500) / 0.55);
+  }
+
+  .sl-subnav-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--sl-text-3);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* =========================================================
+     MAIN CONTENT BLOCK (max-width: 1200px Solare PageContentBlock)
+     ========================================================= */
+  .sl-container {
+    max-width: 1200px;
+    margin: 1.5rem auto 4rem;
+    padding: 0 1rem;
+  }
+
+  /* =========================================================
+     SOLARE BUTTONS, INPUTS, SELECTS & NOTICES
+     ========================================================= */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: var(--sl-r-sm);
+    border: 1px solid var(--sl-line-2);
+    background: var(--sl-panel-2);
+    color: var(--sl-text);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, transform 0.15s var(--sl-ease), filter 0.15s;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--sl-hover);
+    border-color: #404040;
+  }
+
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary {
+    border-color: transparent;
+    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
+    color: var(--sl-on-accent);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -10px rgb(var(--sl-500) / 0.65);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
+    filter: brightness(1.07);
+    border-color: transparent;
+  }
+
+  .btn-amber {
+    background: var(--sl-accent-soft);
+    border-color: var(--sl-accent-line);
+    color: var(--sl-accent-2);
+  }
+
+  .btn-danger {
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: #fecaca;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.2);
+    border-color: rgba(239, 68, 68, 0.5);
+  }
+
+  .btn-sm {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 12px;
+    border-radius: 7px;
+  }
+
   .notice {
-    border-radius: var(--radius-md);
+    border-radius: var(--sl-r-sm);
     padding: 11px 14px;
     font-size: 13px;
     margin-bottom: 16px;
-    border: 1px solid var(--border);
-    background: var(--bg-sub);
-    color: var(--fg-secondary);
-  }
-
-  .notice.warn {
-    border-color: rgba(245, 158, 11, 0.35);
-    background: var(--amber-soft);
-    color: #fde68a;
-  }
-
-  .notice.error {
-    border-color: rgba(244, 63, 94, 0.38);
-    background: var(--danger-soft);
-    color: #fecdd3;
+    border: 1px solid var(--sl-line-2);
+    background: var(--sl-panel-solid);
+    color: var(--sl-text-2);
   }
 
   .notice.ok {
-    border-color: rgba(52, 245, 164, 0.38);
-    background: var(--accent-soft);
+    border-color: rgba(34, 197, 94, 0.35);
+    background: rgba(34, 197, 94, 0.1);
     color: #bbf7d0;
+  }
+  .notice.warn {
+    border-color: rgba(245, 158, 11, 0.38);
+    background: rgba(245, 158, 11, 0.12);
+    color: #fde68a;
+  }
+  .notice.error {
+    border-color: rgba(239, 68, 68, 0.4);
+    background: rgba(239, 68, 68, 0.12);
+    color: #fecaca;
   }
 
   .field {
@@ -324,369 +885,301 @@
     flex-direction: column;
     gap: 6px;
     margin-bottom: 14px;
+    min-width: 0;
   }
 
   .field label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--fg-secondary);
-  }
-
-  .input-row {
-    position: relative;
-    display: flex;
-    align-items: center;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--sl-text-2);
   }
 
   .input, .textarea, .select {
     width: 100%;
-    background: rgba(6, 9, 13, 0.85);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 9px 13px;
-    color: var(--fg);
+    background: #0d0d0d;
+    border: 1px solid var(--sl-line-2);
+    border-radius: var(--sl-r-sm);
+    padding: 9px 12px;
+    color: var(--sl-text);
     font-size: 13.5px;
-    transition: border-color 0.16s ease, background-color 0.16s ease;
+    transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
   }
 
-  .input::placeholder, .textarea::placeholder { color: var(--fg-muted); }
+  .input::placeholder, .textarea::placeholder {
+    color: var(--sl-text-3);
+  }
+
+  .input:hover, .textarea:hover, .select:hover {
+    border-color: #3c3c3c;
+  }
 
   .input:focus, .textarea:focus, .select:focus {
     outline: none;
-    border-color: rgba(52, 245, 164, 0.55);
-    background: rgba(11, 17, 23, 0.96);
+    border-color: var(--sl-accent);
+    box-shadow: 0 0 0 3px rgb(var(--sl-500) / 0.16);
+    background: #0f0f0f;
   }
 
   .textarea {
-    min-height: 88px;
+    min-height: 86px;
     resize: vertical;
   }
 
-  .input-with-btn { padding-right: 84px; }
-
-  .eye-btn {
-    position: absolute;
-    right: 7px;
-    min-height: 30px;
-    padding: 0 11px;
-    border-radius: 7px;
-    background: var(--surface-hover);
-    border: 1px solid var(--border);
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--fg-secondary);
-    cursor: pointer;
-  }
-
-  .caps-hint {
-    font-size: 12px;
-    color: #fde68a;
-    margin-top: -6px;
-    margin-bottom: 12px;
-  }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 38px;
-    padding: 8px 16px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--fg);
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.14s ease, border-color 0.14s ease;
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--surface-hover);
-    border-color: var(--border-strong);
-  }
-
-  .btn:active:not(:disabled) { transform: scale(0.98); }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-  .btn-primary {
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hi) 100%);
-    color: #03150d;
-    border-color: transparent;
-    font-weight: 700;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, var(--accent-hi) 0%, #6ef9be 100%);
-  }
-
-  .btn-cyan {
-    background: var(--cyan-soft);
-    border-color: rgba(56, 189, 248, 0.35);
-    color: #bae6fd;
-  }
-
-  .btn-danger {
-    background: var(--danger-soft);
-    border-color: rgba(244, 63, 94, 0.35);
-    color: #fecdd3;
-  }
-
-  .btn-sm {
-    min-height: 30px;
-    padding: 4px 10px;
-    border-radius: 8px;
-    font-size: 12px;
-  }
-
-  .btn-full {
-    width: 100%;
-    min-height: 44px;
-  }
-
-  /* =========================================================
-     MULTI-PAGE DASHBOARD TOP BAR (3-ZONE CONTRACT)
-     ========================================================= */
-  .topbar {
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    background: rgba(8, 13, 18, 0.86);
-    backdrop-filter: blur(16px) saturate(140%);
-    -webkit-backdrop-filter: blur(16px) saturate(140%);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .topbar-inner {
-    max-width: 1380px;
-    margin: 0 auto;
-    height: 60px;
-    padding: 0 24px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 32px;
-  }
-
-  /* Zone 1: Brand Wordmark */
-  .brand-wordmark {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--display);
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--fg);
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  /* Zone 2: Primary Top Navbar Links */
-  .topnav {
-    display: flex;
-    align-items: center;
-    gap: 24px;
-    min-width: 0;
-  }
-
-  .topnav-link {
-    position: relative;
-    background: transparent;
-    border: none;
-    padding: 19px 2px;
-    color: var(--fg-secondary);
-    font-family: var(--display);
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    transition: color 0.15s ease;
-  }
-
-  .topnav-link:hover {
-    color: var(--fg);
-  }
-
-  .topnav-link.active {
-    color: var(--accent-hi);
-  }
-
-  .topnav-link.active::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--accent-hi);
-    border-radius: 2px 2px 0 0;
-  }
-
-  /* Zone 3: Single Primary Action */
-  .topbar-cta {
-    display: flex;
-    align-items: center;
-    flex-shrink: 0;
-  }
-
-  /* =========================================================
-     WORKSPACE & CONTEXT UTILITY RIBBON
-     ========================================================= */
-  .workspace {
-    max-width: 1380px;
-    margin: 0 auto;
-    padding: 20px 24px 72px;
-  }
-
-  .context-ribbon {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 14px;
-    padding: 12px 16px;
-    margin-bottom: 22px;
-    background: rgba(11, 17, 23, 0.85);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-  }
-
-  .breadcrumb-meta {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    font-size: 12.5px;
-    color: var(--fg-secondary);
-  }
-
-  .breadcrumb-meta strong {
-    font-family: var(--display);
-    color: var(--fg);
-    font-weight: 700;
-  }
-
-  .meta-sep { color: var(--fg-muted); }
-
-  .ribbon-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-
-  .ribbon-select {
+  .compact-select {
     width: auto;
-    min-height: 34px;
-    padding: 5px 10px;
+    height: 34px;
+    padding: 0 10px;
     font-size: 12.5px;
-    border-radius: 9px;
+    border-radius: var(--sl-r-sm);
+    background: var(--sl-panel-solid);
   }
 
-  .page-header {
+  /* =========================================================
+     SOLARE PAGE HEADER + SERVER ROW + RESOURCE METERS
+     ========================================================= */
+  .sl-page-head {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 20px;
+    gap: 14px;
+    margin-bottom: 18px;
   }
 
-  .page-header h1 {
-    font-family: var(--display);
-    font-size: clamp(1.35rem, 2.2vw, 1.85rem);
-    font-weight: 800;
+  .sl-page-head h1 {
+    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-weight: 700;
     letter-spacing: -0.025em;
-    text-wrap: balance;
-    background: linear-gradient(135deg, #ffffff 30%, #b8f7dc 80%, #8ae2ff 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--sl-text);
+    line-height: 1.2;
   }
 
-  .page-header p {
+  .sl-page-head p {
     margin-top: 4px;
     font-size: 13.5px;
-    color: var(--fg-secondary);
-    max-width: 68ch;
+    color: var(--sl-text-2);
+    max-width: 66ch;
   }
 
-  /* =========================================================
-     ARCHITECTURAL TELEMETRY BANDS & PANELS
-     ========================================================= */
-  .hero-split {
+  .sl-quiet-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--sl-text-3);
+    white-space: nowrap;
+  }
+
+  /* Signature Solare ServerRow Card */
+  .server-row-card {
     display: grid;
-    grid-template-columns: 1.45fr 0.95fr;
-    gap: 18px;
-    margin-bottom: 20px;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 2.1fr) auto;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 18px;
+    margin-bottom: 16px;
   }
 
-  .two-col {
-    display: grid;
-    grid-template-columns: 1.15fr 0.85fr;
-    gap: 18px;
-    margin-bottom: 20px;
-    align-items: stretch;
+  .server-row-card:hover {
+    border-color: var(--sl-line-2);
+    background: rgba(28, 28, 28, 0.72);
   }
 
-  .panel {
-    background: rgba(11, 17, 23, 0.88);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 20px 22px;
+  .server-id-block {
     min-width: 0;
   }
 
-  .panel-stack { margin-bottom: 20px; }
-
-  .panel-head {
+  .server-title-line {
     display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .server-title-line h2 {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--sl-text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .server-meta-chips {
+    display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .sl-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--sl-text-2);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--sl-line);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Solare 3-meter horizontal grid (4px rounded bars) */
+  .meters-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .meter-item {
+    min-width: 0;
+  }
+
+  .meter-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+
+  .meter-label {
+    font-size: 12px;
+    color: var(--sl-text-3);
+    white-space: nowrap;
+  }
+
+  .meter-value {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--sl-text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .meter-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+  }
+
+  .meter-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, rgb(var(--sl-700)), rgb(var(--sl-400)));
+    transition: width 0.6s var(--sl-ease);
+  }
+
+  .meter-fill.soft {
+    background: linear-gradient(90deg, #57534e, #a8a29e);
+  }
+
+  /* Grids */
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 16px;
   }
 
-  .panel-title {
-    font-family: var(--display);
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-  }
-
-  .panel-sub {
-    font-size: 12.5px;
-    color: var(--fg-muted);
-    margin-top: 2px;
-  }
-
-  .quiet-meta {
-    font-size: 12px;
-    color: var(--fg-secondary);
-    font-family: var(--mono);
-  }
-
-  /* Telemetry Gauge & Sparkline Layout */
-  .telemetry-top {
+  .grid-2-asym {
     display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 22px;
-    align-items: center;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--border);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+    gap: 14px;
+    margin-bottom: 16px;
+    align-items: stretch;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+    align-items: stretch;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
     margin-bottom: 16px;
   }
 
-  .gauge-wrap {
+  .kpi-card {
+    padding: 15px 17px;
+  }
+
+  .kpi-k {
+    font-size: 12px;
+    color: var(--sl-text-3);
+    margin-bottom: 5px;
+  }
+
+  .kpi-v {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kpi-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--sl-text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--sl-text);
+  }
+
+  .card-sub {
+    font-size: 12.5px;
+    color: var(--sl-text-3);
+    margin-top: 2px;
+  }
+
+  /* Telemetry Gauge + Sparkline */
+  .gauge-split {
+    display: grid;
+    grid-template-columns: 148px minmax(0, 1fr);
+    gap: 18px;
+    align-items: center;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--sl-line);
+    margin-bottom: 14px;
+  }
+
+  .gauge-box {
     position: relative;
-    width: 156px;
-    height: 156px;
+    width: 140px;
+    height: 140px;
     margin: 0 auto;
     display: grid;
     place-items: center;
@@ -699,116 +1192,34 @@
 
   .gauge-pct {
     font-family: var(--mono);
-    font-size: 24px;
+    font-size: 22px;
     font-weight: 700;
-    color: var(--fg);
+    color: var(--sl-text);
   }
 
   .gauge-lbl {
     font-size: 11px;
-    color: var(--fg-muted);
-  }
-
-  .telemetry-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    min-width: 0;
-  }
-
-  .bar-row-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 12.5px;
-    margin-bottom: 6px;
-  }
-
-  .bar-track {
-    width: 100%;
-    height: 8px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.07);
-    overflow: hidden;
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--accent) 0%, var(--accent-hi) 100%);
-    transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  .bar-fill.cyan {
-    background: linear-gradient(90deg, #0284c7 0%, var(--cyan) 100%);
-  }
-
-  .spark-box {
-    margin-top: 4px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border);
+    color: var(--sl-text-3);
   }
 
   .spark-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 11.5px;
-    color: var(--fg-muted);
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--sl-text-3);
     margin-bottom: 6px;
   }
 
   .spark-svg {
     width: 100%;
-    height: 44px;
+    height: 46px;
     display: block;
   }
 
-  /* Clean 4-column Strip with Hairline Dividers (No Nested Cards!) */
-  .metric-strip {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    margin-bottom: 20px;
-  }
-
-  .metric-cell {
-    background: rgba(11, 17, 23, 0.9);
-    padding: 16px 18px;
-    min-width: 0;
-  }
-
-  .metric-label {
-    font-size: 12px;
-    color: var(--fg-muted);
-    margin-bottom: 6px;
-  }
-
-  .metric-val {
-    font-family: var(--display);
-    font-size: 23px;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .metric-foot {
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--fg-secondary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* Activity Timeline Feed */
+  /* Feed */
   .feed-list {
     display: flex;
     flex-direction: column;
@@ -819,106 +1230,111 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    padding: 11px 0;
-    border-bottom: 1px solid var(--border);
+    padding: 10px 8px;
+    margin: 0 -8px;
+    border-radius: 8px;
+    border-bottom: 1px solid var(--sl-line);
+    transition: background-color 0.15s;
   }
 
-  .feed-row:last-child { border-bottom: none; }
+  .feed-row:hover {
+    background: var(--sl-hover);
+  }
+
+  .feed-row:last-child {
+    border-bottom: none;
+  }
 
   .feed-title {
     font-size: 13px;
     font-weight: 600;
-    color: var(--fg);
+    color: var(--sl-text);
   }
 
   .feed-desc {
     font-size: 12px;
-    color: var(--fg-secondary);
+    color: var(--sl-text-2);
     margin-top: 2px;
   }
 
   .feed-time {
     font-family: var(--mono);
     font-size: 11.5px;
-    color: var(--fg-muted);
+    color: var(--sl-text-3);
     white-space: nowrap;
     flex-shrink: 0;
   }
 
-  /* Segmented Sub-Tab Controls (Interactive Filter/Mode Buttons) */
+  /* Segmented Tab Switcher */
   .seg-tabs {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     padding: 4px;
-    background: rgba(6, 9, 13, 0.85);
-    border: 1px solid var(--border);
-    border-radius: 11px;
-    margin-bottom: 16px;
+    background: #0b0b0b;
+    border: 1px solid var(--sl-line);
+    border-radius: 9px;
+    margin-bottom: 14px;
     flex-wrap: wrap;
   }
 
   .seg-btn {
     border: none;
     background: transparent;
-    color: var(--fg-secondary);
-    padding: 7px 14px;
-    border-radius: 8px;
+    color: var(--sl-text-2);
+    padding: 6px 12px;
+    border-radius: 6px;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color 0.14s ease, color 0.14s ease;
+    transition: background-color 0.14s, color 0.14s;
   }
 
-  .seg-btn:hover { color: var(--fg); }
+  .seg-btn:hover { color: var(--sl-text); }
 
   .seg-btn.active {
-    background: var(--accent-soft);
-    color: var(--accent-hi);
+    background: var(--sl-accent-soft);
+    color: var(--sl-accent-2);
+    box-shadow: inset 0 0 0 1px var(--sl-accent-line);
   }
 
-  .form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-  }
-
+  /* Solare Switch Row */
   .switch-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 11px 14px;
-    border-radius: var(--radius-md);
-    background: rgba(6, 9, 13, 0.72);
-    border: 1px solid var(--border);
+    border-radius: var(--sl-r-sm);
+    background: #0d0d0d;
+    border: 1px solid var(--sl-line);
     margin-bottom: 12px;
     cursor: pointer;
   }
 
-  .switch-row span { font-size: 13px; font-weight: 600; }
-  .switch-row small { display: block; font-size: 11.5px; color: var(--fg-muted); }
+  .switch-row span { font-size: 13px; font-weight: 600; color: var(--sl-text); }
+  .switch-row small { display: block; font-size: 11.5px; color: var(--sl-text-3); }
   .switch-row input[type="checkbox"] {
     width: 18px;
     height: 18px;
-    accent-color: var(--accent);
+    accent-color: rgb(var(--sl-500));
     flex-shrink: 0;
   }
 
   .form-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     margin-top: 8px;
   }
 
-  /* Android Hardware Mockup Frame */
+  /* Android Preview Frame */
   .device-frame {
-    background: #06090c;
-    border: 1px solid var(--border-strong);
-    border-radius: 26px;
-    padding: 16px 18px 20px;
+    background: #090909;
+    border: 1px solid var(--sl-line-2);
+    border-radius: 18px;
+    padding: 14px 16px 18px;
   }
 
   .device-statusbar {
@@ -927,103 +1343,95 @@
     align-items: center;
     font-family: var(--mono);
     font-size: 11px;
-    color: var(--fg-muted);
-    padding: 0 4px 12px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    color: var(--sl-text-3);
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--sl-line);
+    margin-bottom: 12px;
   }
 
   .os-notif-sim {
-    background: rgba(255, 255, 255, 0.055);
-    border: 1px solid var(--border);
-    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid var(--sl-line-2);
+    border-radius: 12px;
     padding: 12px 14px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .os-notif-app {
     font-size: 11.5px;
-    color: var(--accent-hi);
+    color: var(--sl-accent-2);
     font-weight: 600;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
   }
 
   .os-notif-title {
     font-size: 13.5px;
     font-weight: 700;
-    color: var(--fg);
+    color: var(--sl-text);
   }
 
   .os-notif-body {
     font-size: 12.5px;
-    color: var(--fg-secondary);
+    color: var(--sl-text-2);
     margin-top: 2px;
   }
 
   .preview-banner {
-    border-radius: 13px;
+    border-radius: 10px;
     padding: 11px 13px;
-    background: var(--cyan-soft);
-    border: 1px solid rgba(56, 189, 248, 0.32);
+    background: var(--sl-accent-soft);
+    border: 1px solid var(--sl-accent-line);
     margin-bottom: 12px;
   }
 
-  .preview-banner-title { font-size: 12.5px; font-weight: 700; color: #e0f2fe; }
-  .preview-banner-msg { font-size: 12px; color: #bae6fd; margin-top: 2px; word-break: break-word; }
+  .preview-banner-title { font-size: 12.5px; font-weight: 700; color: rgb(var(--sl-100)); }
+  .preview-banner-msg { font-size: 12px; color: rgb(var(--sl-200)); margin-top: 2px; overflow-wrap: anywhere; }
 
   .preview-modal {
-    border-radius: 16px;
-    background: #0e161f;
-    border: 1px solid var(--border);
-    padding: 16px;
+    border-radius: 12px;
+    background: #111111;
+    border: 1px solid var(--sl-line);
+    padding: 14px;
   }
 
   .preview-ver {
     font-family: var(--mono);
     font-size: 11.5px;
-    color: var(--accent-hi);
-    margin-bottom: 6px;
+    color: var(--sl-accent-2);
+    margin-bottom: 4px;
   }
 
   .preview-title {
-    font-family: var(--display);
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 700;
     margin-bottom: 6px;
-    word-break: break-word;
+    overflow-wrap: anywhere;
   }
 
   .preview-body {
-    font-size: 13px;
-    color: var(--fg-secondary);
+    font-size: 12.5px;
+    color: var(--sl-text-2);
     white-space: pre-wrap;
-    word-break: break-word;
-    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+    margin-bottom: 8px;
   }
 
   .preview-url {
     font-family: var(--mono);
     font-size: 11.5px;
-    color: var(--cyan);
-    word-break: break-all;
+    color: var(--sl-accent-2);
+    overflow-wrap: anywhere;
     margin-bottom: 12px;
   }
 
-  /* Proportional Distribution List */
+  /* Distribution */
   .dist-list {
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 12px;
   }
 
-  .dist-item-head {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12.5px;
-    margin-bottom: 4px;
-  }
-
-  /* Tables (High-density Data Grid) */
+  /* Tables & Toolbar */
   .toolbar-row {
     display: flex;
     flex-wrap: wrap;
@@ -1036,21 +1444,22 @@
   .table-wrap {
     width: 100%;
     overflow-x: auto;
-    border: 1px solid var(--border);
-    border-radius: 13px;
-    background: rgba(6, 9, 13, 0.78);
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--sl-line);
+    border-radius: 10px;
+    background: #0b0b0b;
   }
 
   table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 620px;
+    min-width: 600px;
   }
 
   th, td {
     text-align: left;
     padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--sl-line);
     font-size: 12.5px;
     vertical-align: middle;
   }
@@ -1058,14 +1467,14 @@
   th {
     font-family: var(--mono);
     font-size: 11px;
-    color: var(--fg-muted);
+    color: var(--sl-text-3);
     font-weight: 600;
-    background: rgba(255, 255, 255, 0.025);
+    background: rgba(255, 255, 255, 0.02);
     white-space: nowrap;
   }
 
   tbody tr:hover {
-    background: rgba(255, 255, 255, 0.025);
+    background: var(--sl-hover);
   }
 
   tr:last-child td { border-bottom: none; }
@@ -1076,46 +1485,61 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .state-label {
+  .sl-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 99px;
     font-family: var(--mono);
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--sl-text-2);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--sl-line-2);
+    white-space: nowrap;
   }
 
-  .state-label.ok { color: var(--accent-hi); }
-  .state-label.info { color: var(--cyan); }
-  .state-label.warn { color: #fde68a; }
-  .state-label.danger { color: #fda4af; }
-  .state-label.muted { color: var(--fg-muted); }
+  .sl-tag.ok {
+    color: #bbf7d0;
+    background: rgba(34, 197, 94, 0.12);
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+
+  .sl-tag.accent {
+    color: rgb(var(--sl-200));
+    background: var(--sl-accent-soft);
+    border-color: var(--sl-accent-line);
+  }
+
+  .sl-tag.amber {
+    color: #fde68a;
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+
+  .sl-tag.red {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.35);
+  }
 
   .empty-state {
-    padding: 28px 18px;
+    padding: 26px 18px;
     text-align: center;
-    color: var(--fg-muted);
+    color: var(--sl-text-3);
     font-size: 13px;
   }
 
-  /* Diagnostics Checks */
-  .diag-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    overflow: hidden;
-    margin-bottom: 20px;
+  .sl-footer {
+    max-width: 1200px;
+    margin: 0 auto 2.5rem;
+    padding: 0 1rem;
+    text-align: center;
+    font-size: 12px;
+    color: var(--sl-text-3);
   }
 
-  .diag-cell {
-    background: rgba(11, 17, 23, 0.9);
-    padding: 15px 17px;
-  }
-
-  .diag-k { font-size: 11.5px; color: var(--fg-muted); margin-bottom: 4px; }
-  .diag-v { font-family: var(--mono); font-size: 13.5px; font-weight: 700; word-break: break-all; }
-
-  /* Mobile Bottom App Tabbar (<= 15% Sticky Cap) */
+  /* Mobile Bottom Tabbar */
   .bottom-tabbar {
     display: none;
     position: fixed;
@@ -1123,10 +1547,10 @@
     right: 0;
     bottom: 0;
     z-index: 45;
-    background: rgba(8, 13, 18, 0.94);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-top: 1px solid var(--border-strong);
+    background: rgba(7, 7, 7, 0.94);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--sl-line-2);
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
@@ -1136,8 +1560,8 @@
     min-height: 44px;
     border: none;
     background: transparent;
-    border-radius: 10px;
-    color: var(--fg-secondary);
+    border-radius: 8px;
+    color: var(--sl-text-2);
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
@@ -1148,229 +1572,283 @@
   }
 
   .bottom-tab-btn.active {
-    background: var(--accent-soft);
-    color: var(--accent-hi);
+    background: var(--sl-accent-soft);
+    color: var(--sl-accent-2);
   }
 
-  /* Responsive Breakpoints */
-  @media (max-width: 1040px) {
-    .portal-grid, .hero-split, .two-col {
-      grid-template-columns: 1fr;
+  /* Responsive Rules */
+  @media (max-width: 960px) {
+    .server-row-card {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
     }
-    .metric-strip {
+    .grid-4 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .diag-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .grid-2-asym, .grid-2 {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
-  @media (max-width: 860px) {
-    .topnav { display: none; }
+  @media (max-width: 820px) {
+    .sl-subnav { display: none; }
     .bottom-tabbar { display: grid; }
-    .workspace { padding: 16px 14px 86px; }
-    .topbar-inner { padding: 0 14px; height: 54px; }
-    .telemetry-top { grid-template-columns: 1fr; }
+    .sl-container { margin-bottom: 5.5rem; }
+    .sl-nav-meta-chip { display: none; }
+    .gauge-split { grid-template-columns: minmax(0, 1fr); }
+    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 
-  @media (max-width: 600px) {
-    .metric-strip, .form-grid, .portal-spec-grid, .portal-cap-list, .diag-grid {
-      grid-template-columns: 1fr;
+  @media (max-width: 639px) {
+    .sl-search { width: 100%; }
+    .sl-search > kbd { display: none; }
+    .sl-nav-search { display: none; }
+    .meters-grid, .grid-4, .grid-3, .auth-node-specs {
+      grid-template-columns: minmax(0, 1fr);
     }
+    .auth-card-body { padding: 24px 20px 20px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .sl-rise > *, .auth-card, .auth-stage > .sun { animation: none !important; }
     * { transition: none !important; scroll-behavior: auto !important; }
   }
 </style>
 </head>
 <body>
-  <div class="backdrop" aria-hidden="true"></div>
-
   <!-- =========================================================
-       PRE-AUTH PORTAL: SPLIT ARCHITECTURAL WORKSPACE GATE
+       PRE-AUTH VIEW: SOLARE SUNLIT HORIZON & AUTH CARD
        ========================================================= -->
-  <section id="gateView" class="portal-shell">
-    <header class="portal-top">
-      <div class="portal-brand">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 36 36" fill="none">
-            <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="#2EE89B"/>
-            <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
-            <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
-          </svg>
-        </span>
-        <span>Archys Console</span>
-      </div>
-      <nav class="portal-top-links" aria-label="Tautan Publik">
-        <a href="/docs" target="_blank" rel="noopener noreferrer">Dokumentasi API</a>
-        <a href="/api/health" target="_blank" rel="noopener noreferrer">Health JSON</a>
-      </nav>
-    </header>
+  <section id="gateView" class="auth-stage">
+    <div class="sun" aria-hidden="true"></div>
 
-    <div class="portal-grid">
-      <div class="portal-showcase">
-        <div>
-          <div class="portal-kicker">Server &amp; Community Operations</div>
-          <h1 class="portal-headline">Kendalikan rilis APK, sesi audio, dan node VPS dalam satu konsol.</h1>
-          <p class="portal-lead">
-            Pusat administrasi multi-halaman untuk memantau telemetri server real-time, menyiarkan notifikasi push ke perangkat Android, memoderasi Dengar Bersama serta Obrolan Umum, dan menjaga integritas database JSON.
-          </p>
-        </div>
+    <div class="auth-logo-wrap">
+      <span class="brand-tile lg" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+          <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="white"/>
+          <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
+          <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
+        </svg>
+      </span>
+      <span class="auth-wm">Archys Console</span>
+    </div>
 
-        <div class="portal-spec-grid" aria-label="Telemetri Node Publik">
-          <div class="portal-spec-cell">
-            <div class="portal-spec-label">Versi Node</div>
-            <div class="portal-spec-val" id="gateNodeVersion">Memeriksa...</div>
-          </div>
-          <div class="portal-spec-cell">
-            <div class="portal-spec-label">Region &amp; Auth API</div>
-            <div class="portal-spec-val" id="gateNodeRegion">-</div>
-          </div>
-          <div class="portal-spec-cell">
-            <div class="portal-spec-label">Uptime Publik</div>
-            <div class="portal-spec-val" id="gateNodeUptime">-</div>
-          </div>
-          <div class="portal-spec-cell">
-            <div class="portal-spec-label">Kesiapan Google OAuth</div>
-            <div class="portal-spec-val" id="gateOAuthReady">-</div>
-          </div>
-        </div>
+    <div class="auth-card">
+      <div class="auth-card-body">
+        <h1>Masuk ke Konsol Operator</h1>
+        <p class="auth-sub">Kelola rilis APK, siaran push OS, Dengar Bersama, dan kesehatan penyimpanan VPS.</p>
 
-        <div class="portal-cap-list">
-          <div class="portal-cap-item">
-            <h3>Rilis &amp; Siaran Push OS</h3>
-            <p>Terbitkan pembaruan APK dengan pratinjau Android langsung dan stream SSE real-time.</p>
-          </div>
-          <div class="portal-cap-item">
-            <h3>Moderasi Dengar Bersama</h3>
-            <p>Pantau ruang aktif, sematkan sorotan obrolan umum, dan selesaikan laporan masuk.</p>
-          </div>
-          <div class="portal-cap-item">
-            <h3>Penyimpanan Atomik .bak</h3>
-            <p>Pantau kesehatan seluruh file database JSON serta unduh cadangan snapshot terautentikasi.</p>
-          </div>
-          <div class="portal-cap-item">
-            <h3>Diagnostik Endpoint REST</h3>
-            <p>Uji latensi node langsung serta telusuri seluruh route terdaftar berdasarkan metode HTTP.</p>
-          </div>
-        </div>
-      </div>
-
-      <div class="gate-card">
-        <h2 class="gate-title">Autentikasi Operator</h2>
-        <p class="gate-desc">Masukkan Admin Passcode server. Kredensial hanya disimpan sementara di memori browser dan tidak ditulis ke penyimpanan lokal.</p>
-
-        <div id="gateConfigWarn" class="notice warn hidden">
+        <div id="gateConfigWarn" class="auth-notice warn hidden">
           ADMIN_PASSCODE belum disetel pada environment server. Setel terlebih dahulu lalu restart layanan.
         </div>
-        <div id="gateError" class="notice error hidden"></div>
+        <div id="gateError" class="auth-notice error hidden"></div>
 
         <form id="loginForm">
-          <div class="field">
-            <label for="passcodeInput">Admin Passcode</label>
-            <div class="input-row">
-              <input id="passcodeInput" class="input input-with-btn" type="password" autocomplete="current-password" placeholder="Masukkan passcode admin" required>
-              <button type="button" id="togglePassBtn" class="eye-btn">Lihat</button>
+          <div style="margin-bottom: 14px;">
+            <label for="passcodeInput" class="auth-label">Admin Passcode</label>
+            <div style="position: relative; display: flex; align-items: center;">
+              <input id="passcodeInput" class="auth-input" type="password" autocomplete="current-password" placeholder="Masukkan passcode operator" required>
+              <button type="button" id="togglePassBtn" class="auth-eye-btn">Lihat</button>
             </div>
           </div>
-          <div id="capsHint" class="caps-hint hidden">Peringatan: Caps Lock sedang aktif.</div>
-          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">Masuk ke Konsol</button>
+          <div id="capsHint" class="auth-caps-hint hidden">Peringatan: Caps Lock sedang aktif.</div>
+          <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">Masuk ke Konsol</button>
         </form>
+      </div>
+
+      <div class="auth-card-footer">
+        <div class="auth-node-specs" aria-label="Telemetri Node Publik">
+          <div class="auth-spec-item">
+            <span class="auth-spec-k">Versi Node</span>
+            <span class="auth-spec-v" id="gateNodeVersion">Memeriksa...</span>
+          </div>
+          <div class="auth-spec-item">
+            <span class="auth-spec-k">Region &amp; Auth</span>
+            <span class="auth-spec-v" id="gateNodeRegion">-</span>
+          </div>
+          <div class="auth-spec-item">
+            <span class="auth-spec-k">Uptime Publik</span>
+            <span class="auth-spec-v" id="gateNodeUptime">-</span>
+          </div>
+          <div class="auth-spec-item">
+            <span class="auth-spec-k">Google OAuth</span>
+            <span class="auth-spec-v" id="gateOAuthReady">-</span>
+          </div>
+        </div>
+        <div class="auth-footer-links">
+          <a href="/docs" target="_blank" rel="noopener noreferrer">Dokumentasi API</a>
+          <span aria-hidden="true">·</span>
+          <a href="/api/health" target="_blank" rel="noopener noreferrer">Health JSON</a>
+        </div>
       </div>
     </div>
 
-    <footer class="portal-foot">
-      <span>Archys Music Platform</span>
-      <span>Akses dilindungi oleh pembatas laju &amp; perbandingan waktu-konstan</span>
-    </footer>
+    <div class="auth-legal">
+      Archys Music Platform · Dilindungi pembatas laju &amp; verifikasi waktu-konstan
+    </div>
   </section>
 
   <!-- =========================================================
-       MULTI-PAGE DASHBOARD WORKSPACE
+       AUTHENTICATED WORKSPACE: SOLARE NAVBAR + STICKY SUBNAV
        ========================================================= -->
-  <div id="dashboardView" class="hidden">
-    <!-- Top Bar Contract: Zone 1 (Wordmark) — Zone 2 (5 Nav Links) — Zone 3 (1 Primary Action) -->
-    <header class="topbar">
-      <div class="topbar-inner">
-        <a href="#overview" class="brand-wordmark" data-page-link="overview">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="19" height="19" viewBox="0 0 36 36" fill="none">
-              <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="#2EE89B"/>
-              <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
-              <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
-            </svg>
+  <div id="dashboardView" class="app-shell hidden">
+    <header class="sl-navbar">
+      <div class="sl-navbar-inner">
+        <div class="sl-nav-brand">
+          <a href="#overview" data-page-link="overview" style="display:inline-flex;align-items:center;gap:10px;">
+            <span class="brand-tile" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 36 36" fill="none">
+                <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="white"/>
+                <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
+                <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
+              </svg>
+            </span>
+            <span class="sl-nav-wordmark">Archys</span>
+          </a>
+          <span class="sl-nav-meta-chip">
+            <span class="sl-status-dot" aria-hidden="true"></span>
+            <span id="serverMetaLine">Memuat node...</span>
           </span>
-          <span>Archys</span>
-        </a>
+        </div>
 
-        <nav class="topnav" aria-label="Navigasi Halaman Utama">
-          <button type="button" class="topnav-link active" data-page="overview">Ikhtisar</button>
-          <button type="button" class="topnav-link" data-page="releases">Rilis &amp; Push</button>
-          <button type="button" class="topnav-link" data-page="community">Komunitas</button>
-          <button type="button" class="topnav-link" data-page="data">Data &amp; Pengguna</button>
-          <button type="button" class="topnav-link" data-page="diagnostics">Diagnostik</button>
-        </nav>
-
-        <div class="topbar-cta">
-          <button type="button" id="topSyncBtn" class="btn btn-primary">Segarkan</button>
+        <div class="sl-nav-actions">
+          <div class="sl-search sl-nav-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input id="globalQuickSearch" type="search" placeholder="Cari cepat halaman / data..." aria-label="Cari cepat">
+            <kbd>/</kbd>
+          </div>
+          <select id="refreshIntervalSelect" class="select compact-select" aria-label="Interval refresh otomatis">
+            <option value="10000">10s</option>
+            <option value="30000" selected>30s</option>
+            <option value="0">Manual</option>
+          </select>
+          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Docs</a>
+          <button type="button" id="topSyncBtn" class="btn btn-primary btn-sm">Segarkan</button>
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Keluar</button>
         </div>
       </div>
     </header>
 
-    <main class="workspace">
-      <!-- Contextual Utility & Command Ribbon (Below Header) -->
-      <div class="context-ribbon">
-        <div class="breadcrumb-meta">
-          <span>Konsol</span>
-          <span class="meta-sep" aria-hidden="true">/</span>
-          <strong id="breadcrumbPage">Ikhtisar Sistem</strong>
-          <span class="meta-sep" aria-hidden="true">·</span>
-          <span id="serverMetaLine" class="mono">Memuat node...</span>
-          <span class="meta-sep" aria-hidden="true">·</span>
+    <nav class="sl-subnav" aria-label="Subnavigasi Konsol">
+      <div class="sl-subnav-inner">
+        <div class="sl-subnav-tabs">
+          <button type="button" class="sl-subnav-btn active" data-page="overview">Ikhtisar</button>
+          <button type="button" class="sl-subnav-btn" data-page="releases">Rilis &amp; Push</button>
+          <button type="button" class="sl-subnav-btn" data-page="community">Komunitas</button>
+          <button type="button" class="sl-subnav-btn" data-page="data">Data &amp; Pengguna</button>
+          <button type="button" class="sl-subnav-btn" data-page="diagnostics">Diagnostik</button>
+        </div>
+        <div class="sl-subnav-meta">
+          <span id="breadcrumbPage" style="color:var(--sl-text-2);font-weight:500;">Ikhtisar Sistem</span>
+          <span aria-hidden="true">·</span>
           <span id="lastSyncText" class="mono">Menunggu sinkronisasi</span>
         </div>
-
-        <div class="ribbon-controls">
-          <select id="refreshIntervalSelect" class="select ribbon-select" aria-label="Interval refresh otomatis">
-            <option value="10000">Auto: 10 detik</option>
-            <option value="30000" selected>Auto: 30 detik</option>
-            <option value="0">Manual</option>
-          </select>
-          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-sm">API Docs</a>
-          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Keluar</button>
-        </div>
       </div>
+    </nav>
 
+    <main class="sl-container">
       <div id="dashBanner" class="notice hidden"></div>
 
       <!-- =====================================================
            PAGE 1: OVERVIEW (IKHTISAR)
            ===================================================== -->
-      <section id="page-overview" class="page-view">
-        <div class="page-header">
+      <section id="page-overview" class="page-view sl-rise">
+        <div class="sl-page-head">
           <div>
-            <h1>Ringkasan Operasional &amp; Telemetri</h1>
-            <p>Pemantauan kapasitas memori proses Node, rasio cache, klien APK aktif, serta aktivitas komunitas secara menyeluruh.</p>
+            <h1>Ringkasan Node &amp; Telemetri</h1>
+            <p>Pemantauan kapasitas proses Node.js, rasio cache, klien APK Android, serta aktivitas komunitas real-time.</p>
           </div>
-          <span class="quiet-meta" id="sseOverviewMeta">0 stream SSE terhubung</span>
+          <span class="sl-quiet-meta" id="sseOverviewMeta">0 stream SSE terhubung</span>
         </div>
 
-        <div class="hero-split">
-          <div class="panel">
-            <div class="panel-head">
-              <div>
-                <h2 class="panel-title">Kesehatan Memori &amp; Cache Node</h2>
-                <p class="panel-sub">Konsumsi Heap/RSS aktual beserta riwayat pemantauan sesi ini.</p>
+        <!-- Solare ServerRow Signature Summary Card -->
+        <div class="sl-card server-row-card">
+          <div class="server-id-block">
+            <div class="server-title-line">
+              <span class="sl-status-dot" aria-hidden="true"></span>
+              <h2>Node Utama Archys VPS</h2>
+            </div>
+            <div class="server-meta-chips">
+              <span class="sl-chip" id="runtimeArchLabel">node · linux</span>
+              <span class="sl-chip" id="kpiOAuthChip">OAuth: -</span>
+            </div>
+          </div>
+
+          <div class="meters-grid">
+            <div class="meter-item">
+              <div class="meter-head">
+                <span class="meter-label">Heap Memori</span>
+                <span class="meter-value" id="memHeapLabel">0 / 0 MB</span>
               </div>
-              <span class="quiet-meta" id="runtimeArchLabel">-</span>
+              <div class="meter-track"><div class="meter-fill" id="memHeapBar" style="width:0%"></div></div>
             </div>
 
-            <div class="telemetry-top">
-              <div class="gauge-wrap">
-                <svg width="156" height="156" viewBox="0 0 156 156" aria-hidden="true">
-                  <circle cx="78" cy="78" r="62" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="11"/>
-                  <circle id="memGaugeCircle" cx="78" cy="78" r="62" fill="none" stroke="#12d88a" stroke-width="11" stroke-linecap="round" stroke-dasharray="389.56" stroke-dashoffset="389.56" transform="rotate(-90 78 78)"/>
+            <div class="meter-item">
+              <div class="meter-head">
+                <span class="meter-label">RSS Memori</span>
+                <span class="meter-value" id="memRssLabel">0 MB</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill" id="memRssBar" style="width:0%"></div></div>
+            </div>
+
+            <div class="meter-item">
+              <div class="meter-head">
+                <span class="meter-label">Okupansi Cache</span>
+                <span class="meter-value" id="cacheBarLabel">0 / 500 · 0%</span>
+              </div>
+              <div class="meter-track"><div class="meter-fill soft" id="cacheBarFill" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <div class="form-actions" style="margin-top:0;">
+            <button type="button" id="quickFlushCacheBtn" class="btn btn-sm">Flush Cache</button>
+            <button type="button" id="quickSyncDiskBtn" class="btn btn-amber btn-sm">Sync Disk</button>
+          </div>
+        </div>
+
+        <!-- 4-Column Metric Strip -->
+        <section class="grid-4" aria-label="Metrik Utama">
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Uptime Layanan</div>
+            <div class="kpi-v" id="kpiUptime">-</div>
+            <div class="kpi-sub" id="kpiUptimeSub">-</div>
+          </div>
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Perangkat APK (15m / 24j)</div>
+            <div class="kpi-v" id="kpiClients">-</div>
+            <div class="kpi-sub" id="kpiClientsSub">Heartbeat aktif</div>
+          </div>
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Akun Cloud Sync</div>
+            <div class="kpi-v" id="kpiUsers">-</div>
+            <div class="kpi-sub" id="kpiOAuthState">-</div>
+          </div>
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Komunitas &amp; Laporan</div>
+            <div class="kpi-v" id="kpiRooms">-</div>
+            <div class="kpi-sub" id="kpiRoomsSub">-</div>
+          </div>
+        </section>
+
+        <!-- Gauge + Sparkline & Activity Feed -->
+        <section class="grid-2-asym">
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Profil Memori &amp; Grafik Sesi</h2>
+                <p class="card-sub">Sampel penggunaan heap dan beban klien selama sesi operator aktif.</p>
+              </div>
+              <button type="button" id="quickExportDbBtn" class="btn btn-primary btn-sm">Unduh Backup</button>
+            </div>
+
+            <div class="gauge-split">
+              <div class="gauge-box">
+                <svg width="140" height="140" viewBox="0 0 156 156" aria-hidden="true">
+                  <circle cx="78" cy="78" r="62" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>
+                  <circle id="memGaugeCircle" cx="78" cy="78" r="62" fill="none" stroke="#f26419" stroke-width="10" stroke-linecap="round" stroke-dasharray="389.56" stroke-dashoffset="389.56" transform="rotate(-90 78 78)"/>
                 </svg>
                 <div class="gauge-center">
                   <div class="gauge-pct" id="memGaugePct">0%</div>
@@ -1378,112 +1856,53 @@
                 </div>
               </div>
 
-              <div class="telemetry-bars">
-                <div>
-                  <div class="bar-row-head">
-                    <span>Memori Heap vs Total</span>
-                    <span class="mono" id="memHeapLabel">0 / 0 MB</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill" id="memHeapBar" style="width:0%"></div></div>
+              <div style="min-width:0;">
+                <div class="spark-head">
+                  <span>Riwayat Heap Sesi</span>
+                  <span class="mono" id="sparkMeta">Menunggu sampel...</span>
                 </div>
-
-                <div>
-                  <div class="bar-row-head">
-                    <span>Resident Set Size (RSS)</span>
-                    <span class="mono" id="memRssLabel">0 MB</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill cyan" id="memRssBar" style="width:0%"></div></div>
-                </div>
-
-                <div>
-                  <div class="bar-row-head">
-                    <span>Okupansi Cache Server</span>
-                    <span class="mono" id="cacheBarLabel">0 / 500 entri · Hit 0%</span>
-                  </div>
-                  <div class="bar-track"><div class="bar-fill" id="cacheBarFill" style="width:0%"></div></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="spark-box">
-              <div class="spark-head">
-                <span>Grafik Klien Aktif &amp; Penggunaan Heap (Sesi Berjalan)</span>
-                <span class="mono" id="sparkMeta">Menunggu sampel...</span>
-              </div>
-              <svg class="spark-svg" id="telemetrySparkSvg" viewBox="0 0 600 44" preserveAspectRatio="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#34f5a4" stop-opacity="0.32"/>
-                    <stop offset="100%" stop-color="#34f5a4" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path id="sparkAreaPath" fill="url(#sparkGrad)" d=""/>
-                <path id="sparkLinePath" fill="none" stroke="#34f5a4" stroke-width="2" stroke-linecap="round" d=""/>
-              </svg>
-            </div>
-          </div>
-
-          <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
-            <div>
-              <div class="panel-head">
-                <div>
-                  <h2 class="panel-title">Umpan Aktivitas Terbaru</h2>
-                  <p class="panel-sub">Ruang Dengar Bersama, pesan obrolan, siaran push, dan laporan terkini.</p>
-                </div>
-              </div>
-              <div class="feed-list" id="activityFeedWrap"></div>
-            </div>
-
-            <div style="border-top:1px solid var(--border);padding-top:14px;">
-              <div class="panel-sub" style="margin-bottom:10px;">Aksi Pemeliharaan Cepat</div>
-              <div class="form-actions" style="margin-top:0;">
-                <button type="button" id="quickFlushCacheBtn" class="btn btn-sm">Flush Cache</button>
-                <button type="button" id="quickSyncDiskBtn" class="btn btn-cyan btn-sm">Sync Disk</button>
-                <button type="button" id="quickExportDbBtn" class="btn btn-primary btn-sm">Unduh Backup</button>
+                <svg class="spark-svg" id="telemetrySparkSvg" viewBox="0 0 600 46" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#f26419" stop-opacity="0.34"/>
+                      <stop offset="100%" stop-color="#f26419" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path id="sparkAreaPath" fill="url(#sparkGrad)" d=""/>
+                  <path id="sparkLinePath" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round" d=""/>
+                </svg>
               </div>
             </div>
           </div>
-        </div>
 
-        <section class="metric-strip" aria-label="Metrik Utama">
-          <div class="metric-cell">
-            <div class="metric-label">Uptime Layanan</div>
-            <div class="metric-val" id="kpiUptime">-</div>
-            <div class="metric-foot" id="kpiUptimeSub">-</div>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-label">Perangkat APK (15m / 24j)</div>
-            <div class="metric-val" id="kpiClients">-</div>
-            <div class="metric-foot" id="kpiClientsSub">Heartbeat aktif</div>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-label">Akun Cloud Sync</div>
-            <div class="metric-val" id="kpiUsers">-</div>
-            <div class="metric-foot" id="kpiOAuthState">-</div>
-          </div>
-          <div class="metric-cell">
-            <div class="metric-label">Komunitas &amp; Laporan</div>
-            <div class="metric-val" id="kpiRooms">-</div>
-            <div class="metric-foot" id="kpiRoomsSub">-</div>
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Umpan Aktivitas Terbaru</h2>
+                <p class="card-sub">Ruang Dengar Bersama, siaran push, dan laporan terkini.</p>
+              </div>
+            </div>
+            <div class="feed-list" id="activityFeedWrap"></div>
           </div>
         </section>
 
-        <section class="two-col">
-          <div class="panel">
-            <div class="panel-head">
+        <!-- APK Versions & Launcher Icons -->
+        <section class="grid-2">
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
               <div>
-                <h2 class="panel-title">Distribusi Versi APK</h2>
-                <p class="panel-sub">Proporsi versi aplikasi dari perangkat yang aktif dalam 24 jam terakhir.</p>
+                <h2 class="card-title">Distribusi Versi APK</h2>
+                <p class="card-sub">Proporsi versi aplikasi aktif 24 jam terakhir.</p>
               </div>
             </div>
             <div class="dist-list" id="versionBarsWrap"></div>
           </div>
 
-          <div class="panel">
-            <div class="panel-head">
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
               <div>
-                <h2 class="panel-title">Preferensi Ikon Launcher APK</h2>
-                <p class="panel-sub">Statistik ikon aplikasi yang dipilih oleh pengguna Android.</p>
+                <h2 class="card-title">Preferensi Ikon Launcher APK</h2>
+                <p class="card-sub">Ikon yang dipilih pengguna pada perangkat Android.</p>
               </div>
             </div>
             <div class="dist-list" id="iconBarsWrap"></div>
@@ -1494,17 +1913,17 @@
       <!-- =====================================================
            PAGE 2: RELEASES & PUSH (RILIS & PUSH)
            ===================================================== -->
-      <section id="page-releases" class="page-view hidden">
-        <div class="page-header">
+      <section id="page-releases" class="page-view sl-rise hidden">
+        <div class="sl-page-head">
           <div>
-            <h1>Rilis APK &amp; Studio Push Notifikasi</h1>
-            <p>Kelola versi aplikasi Android, banner pengumuman langsung di APK, serta siaran notifikasi heads-up OS.</p>
+            <h1>Rilis APK &amp; Siaran Push OS</h1>
+            <p>Konfigurasi versi aplikasi Android, banner beranda live, serta notifikasi heads-up real-time.</p>
           </div>
-          <span class="quiet-meta" id="updateSavedMeta">Status: Default</span>
+          <span class="sl-quiet-meta" id="updateSavedMeta">Status: Default</span>
         </div>
 
-        <section class="two-col">
-          <div class="panel">
+        <section class="grid-2-asym">
+          <div class="sl-card sl-card-pad">
             <div class="seg-tabs" role="tablist" aria-label="Mode Rilis">
               <button type="button" class="seg-btn active" data-reltab="apk">Konfigurasi Rilis APK</button>
               <button type="button" class="seg-btn" data-reltab="push">Siaran Push OS</button>
@@ -1512,7 +1931,7 @@
 
             <div id="relPanel-apk">
               <form id="updateForm">
-                <div class="form-grid">
+                <div class="grid-2" style="margin-bottom:0;gap:12px;">
                   <div class="field">
                     <label for="latestVersionInput">Versi Terbaru (Semver)</label>
                     <input id="latestVersionInput" class="input mono" type="text" placeholder="5.0.1" required>
@@ -1524,7 +1943,7 @@
                 </div>
 
                 <div class="field">
-                  <label for="apkUrlInput">URL Unduhan APK (https:// atau http://)</label>
+                  <label for="apkUrlInput">URL Unduhan APK</label>
                   <input id="apkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys-v5.0.1.apk">
                 </div>
 
@@ -1535,13 +1954,13 @@
 
                 <div class="field">
                   <label for="updateMessageInput">Catatan Rilis</label>
-                  <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan pemutaran latar belakang, Obrolan Umum baru, dan pembaruan tema iOS..."></textarea>
+                  <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan playback latar belakang, Obrolan Umum baru, dan penyempurnaan tema..."></textarea>
                 </div>
 
                 <label class="switch-row" for="forceUpdateInput">
                   <div>
                     <span>Wajib Update (Force Update)</span>
-                    <small>Dialog tidak dapat ditutup sampai pengguna memperbarui aplikasi</small>
+                    <small>Dialog tidak dapat ditutup sampai pengguna memperbarui APK</small>
                   </div>
                   <input id="forceUpdateInput" type="checkbox">
                 </label>
@@ -1554,7 +1973,7 @@
                   <input id="announcementEnabledInput" type="checkbox">
                 </label>
 
-                <div class="form-grid">
+                <div class="grid-2" style="margin-bottom:0;gap:12px;">
                   <div class="field">
                     <label for="announcementTitleInput">Judul Pengumuman</label>
                     <input id="announcementTitleInput" class="input" type="text" placeholder="Info Komunitas">
@@ -1573,11 +1992,11 @@
             </div>
 
             <div id="relPanel-push" class="hidden">
-              <div class="panel-sub" style="margin-bottom:14px;">
+              <div class="card-sub" style="margin-bottom:14px;">
                 Notifikasi dikirim secara real-time melalui SSE (<span class="mono" id="sseClientsBadge">0 stream aktif</span>) dan cadangan polling sistem Android.
               </div>
               <form id="pushNotifForm">
-                <div class="form-grid">
+                <div class="grid-2" style="margin-bottom:0;gap:12px;">
                   <div class="field">
                     <label for="notifTypeSelect">Kategori Notifikasi</label>
                     <select id="notifTypeSelect" class="select">
@@ -1597,7 +2016,7 @@
                 </div>
                 <div class="field">
                   <label for="notifBodyInput">Isi Pesan Notifikasi</label>
-                  <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan yang muncul di panel notifikasi Android pengguna..."></textarea>
+                  <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan yang muncul di tray notifikasi Android..."></textarea>
                 </div>
                 <div class="field">
                   <label for="notifApkUrlInput">URL Unduhan APK (Opsional)</label>
@@ -1610,18 +2029,18 @@
             </div>
           </div>
 
-          <div class="panel">
-            <div class="panel-head">
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
               <div>
-                <h2 class="panel-title">Pratinjau Perangkat Android</h2>
-                <p class="panel-sub">Simulasi langsung tray notifikasi OS, banner beranda, dan modal pembaruan.</p>
+                <h2 class="card-title">Pratinjau Perangkat Android</h2>
+                <p class="card-sub">Simulasi tray notifikasi OS, banner beranda, dan dialog update.</p>
               </div>
             </div>
 
             <div class="device-frame">
               <div class="device-statusbar">
-                <span>19:20 · Archys Android</span>
-                <span>Notifikasi &amp; Pembaruan</span>
+                <span>Archys Android</span>
+                <span>Simulasi Langsung</span>
               </div>
 
               <div class="os-notif-sim">
@@ -1649,20 +2068,20 @@
           </div>
         </section>
 
-        <div class="panel">
-          <div class="panel-head">
+        <div class="sl-card sl-card-pad">
+          <div class="card-head">
             <div>
-              <h2 class="panel-title">Riwayat Siaran Notifikasi Push</h2>
-              <p class="panel-sub">Semua notifikasi sistem yang diterbitkan ke aplikasi Android.</p>
+              <h2 class="card-title">Riwayat Siaran Notifikasi Push</h2>
+              <p class="card-sub">Seluruh pesan push sistem yang diterbitkan ke aplikasi Android.</p>
             </div>
-            <div class="ribbon-controls">
-              <select id="notifFilterSelect" class="select ribbon-select" aria-label="Filter jenis notifikasi">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <select id="notifFilterSelect" class="select compact-select" aria-label="Filter jenis notifikasi">
                 <option value="all">Semua Kategori</option>
                 <option value="update">Pembaruan APK</option>
                 <option value="announcement">Pengumuman</option>
                 <option value="info">Informasi</option>
               </select>
-              <span class="quiet-meta" id="notifCountBadge">0 notifikasi</span>
+              <span class="sl-quiet-meta" id="notifCountBadge">0 notifikasi</span>
             </div>
           </div>
           <div class="table-wrap" id="notifTableWrap"></div>
@@ -1670,25 +2089,25 @@
       </section>
 
       <!-- =====================================================
-           PAGE 3: COMMUNITY & LISTEN TOGETHER (KOMUNITAS)
+           PAGE 3: COMMUNITY & MODERATION (KOMUNITAS)
            ===================================================== -->
-      <section id="page-community" class="page-view hidden">
-        <div class="page-header">
+      <section id="page-community" class="page-view sl-rise hidden">
+        <div class="sl-page-head">
           <div>
             <h1>Dengar Bersama &amp; Moderasi Komunitas</h1>
-            <p>Kelola sesi ruang musik aktif, pasang sorotan tersemat di Obrolan Umum, moderasi pesan, dan tindak laporan pengguna.</p>
+            <p>Kendalikan ruang musik aktif, sematkan sorotan Obrolan Umum, moderasi pesan, dan tindak laporan.</p>
           </div>
-          <button type="button" id="cleanupRoomsBtn" class="btn btn-cyan">Bersihkan Ruang Kedaluwarsa</button>
+          <button type="button" id="cleanupRoomsBtn" class="btn btn-amber">Bersihkan Ruang Kedaluwarsa</button>
         </div>
 
-        <section class="two-col">
-          <div class="panel">
-            <div class="panel-head">
+        <section class="grid-2">
+          <div class="sl-card sl-card-pad">
+            <div class="card-head">
               <div>
-                <h2 class="panel-title">Sorotan Obrolan Umum (Banner Tersemat)</h2>
-                <p class="panel-sub">Ditampilkan di bagian paling atas halaman Obrolan Umum di dalam APK.</p>
+                <h2 class="card-title">Sorotan Obrolan Umum (Banner Tersemat)</h2>
+                <p class="card-sub">Tampil permanen di bagian paling atas Obrolan Umum APK.</p>
               </div>
-              <span class="quiet-meta" id="pinStatusBadge">Tidak ada sorotan</span>
+              <span class="sl-quiet-meta" id="pinStatusBadge">Tidak ada sorotan</span>
             </div>
 
             <form id="pinNoteForm">
@@ -1707,12 +2126,12 @@
             </form>
           </div>
 
-          <div class="panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
+          <div class="sl-card sl-card-pad" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
             <div>
-              <div class="panel-head">
+              <div class="card-head">
                 <div>
-                  <h2 class="panel-title">Pratinjau Sorotan &amp; Ringkasan</h2>
-                  <p class="panel-sub">Tampilan langsung banner tersemat dan statistik komunitas saat ini.</p>
+                  <h2 class="card-title">Pratinjau Sorotan &amp; Statistik</h2>
+                  <p class="card-sub">Tampilan langsung banner tersemat dan jumlah entitas aktif.</p>
                 </div>
               </div>
               <div id="pinLivePreviewBox" class="preview-banner">
@@ -1721,31 +2140,37 @@
               </div>
             </div>
 
-            <div class="diag-grid" style="margin-bottom:0;">
-              <div class="diag-cell">
-                <div class="diag-k">Ruang Aktif</div>
-                <div class="diag-v" id="commActiveRoomsNum">0</div>
+            <div class="grid-3" style="margin-bottom:0;">
+              <div class="sl-card kpi-card">
+                <div class="kpi-k">Ruang Aktif</div>
+                <div class="kpi-v" id="commActiveRoomsNum">0</div>
               </div>
-              <div class="diag-cell">
-                <div class="diag-k">Total Pesan Umum</div>
-                <div class="diag-v" id="commTotalChatNum">0</div>
+              <div class="sl-card kpi-card">
+                <div class="kpi-k">Total Pesan</div>
+                <div class="kpi-v" id="commTotalChatNum">0</div>
               </div>
-              <div class="diag-cell">
-                <div class="diag-k">Laporan Masuk</div>
-                <div class="diag-v" id="commReportsNum">0</div>
+              <div class="sl-card kpi-card">
+                <div class="kpi-k">Laporan</div>
+                <div class="kpi-v" id="commReportsNum">0</div>
               </div>
             </div>
           </div>
         </section>
 
-        <div class="panel">
+        <div class="sl-card sl-card-pad">
           <div class="toolbar-row">
             <div class="seg-tabs" style="margin-bottom:0;" role="tablist" aria-label="Bagian Komunitas">
               <button type="button" class="seg-btn active" data-commtab="rooms">Ruang Aktif (<span id="roomsCountBadge">0</span>)</button>
               <button type="button" class="seg-btn" data-commtab="chat">Obrolan Umum (<span id="globalChatCountBadge">0</span>)</button>
               <button type="button" class="seg-btn" data-commtab="reports">Laporan (<span id="reportsCountBadge">0</span>)</button>
             </div>
-            <input id="commSearchInput" class="input" type="search" placeholder="Filter ruang, pesan, atau pengirim..." style="max-width:320px;">
+            <div class="sl-search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input id="commSearchInput" type="search" placeholder="Filter ruang, pesan, pengirim...">
+            </div>
           </div>
 
           <div id="commPanel-rooms">
@@ -1763,41 +2188,47 @@
       <!-- =====================================================
            PAGE 4: DATA & USERS (DATA & PENGGUNA)
            ===================================================== -->
-      <section id="page-data" class="page-view hidden">
-        <div class="page-header">
+      <section id="page-data" class="page-view sl-rise hidden">
+        <div class="sl-page-head">
           <div>
-            <h1>Database Penyimpanan &amp; Direktori Pengguna</h1>
-            <p>Audit kesehatan file JSON atomik beserta cadangan pemulihan `.bak` dan daftar akun pengguna yang tersinkronisasi.</p>
+            <h1>Database Penyimpanan &amp; Pengguna</h1>
+            <p>Audit integritas file JSON atomik beserta cadangan `.bak` dan daftar akun tersinkronisasi.</p>
           </div>
           <div class="form-actions" style="margin-top:0;">
             <button type="button" id="dbFlushCacheBtn" class="btn">Flush Cache</button>
-            <button type="button" id="dbSyncDiskBtn" class="btn btn-cyan">Prune &amp; Sync Disk</button>
+            <button type="button" id="dbSyncDiskBtn" class="btn btn-amber">Prune &amp; Sync Disk</button>
             <button type="button" id="dbExportBtn" class="btn btn-primary">Unduh Snapshot JSON</button>
           </div>
         </div>
 
-        <div class="panel panel-stack">
-          <div class="panel-head">
+        <div class="sl-card sl-card-pad" style="margin-bottom:16px;">
+          <div class="card-head">
             <div>
-              <h2 class="panel-title">Kesehatan Store JSON &amp; Cadangan (.bak)</h2>
-              <p class="panel-sub" id="dbDataDirLine">Direktori penyimpanan VPS</p>
+              <h2 class="card-title">Kesehatan Store JSON &amp; Cadangan (.bak)</h2>
+              <p class="card-sub" id="dbDataDirLine">Direktori penyimpanan VPS</p>
             </div>
-            <span class="quiet-meta" id="dbStorageTotalBadge">0 KB total</span>
+            <span class="sl-quiet-meta" id="dbStorageTotalBadge">0 KB total</span>
           </div>
           <div class="table-wrap" id="dbHealthTableWrap"></div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
+        <div class="sl-card sl-card-pad">
+          <div class="card-head">
             <div>
-              <h2 class="panel-title">Direktori Pengguna Cloud Sync</h2>
-              <p class="panel-sub">Pencarian dan pengurutan akun berdasarkan aktivitas mendengarkan serta pustaka tersimpan.</p>
+              <h2 class="card-title">Direktori Pengguna Cloud Sync</h2>
+              <p class="card-sub">Pencarian dan pengurutan akun berdasarkan aktivitas dan pustaka.</p>
             </div>
-            <span class="quiet-meta" id="usersCountBadge">0 pengguna</span>
+            <span class="sl-quiet-meta" id="usersCountBadge">0 pengguna</span>
           </div>
           <div class="toolbar-row">
-            <input id="userSearchInput" class="input" type="search" placeholder="Cari nama, @username, atau email..." style="max-width:340px;">
-            <select id="userSortSelect" class="select ribbon-select" aria-label="Urutkan pengguna">
+            <div class="sl-search" style="width:20rem;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input id="userSearchInput" type="search" placeholder="Cari nama, @username, atau email...">
+            </div>
+            <select id="userSortSelect" class="select compact-select" aria-label="Urutkan pengguna">
               <option value="lastLogin">Urutkan: Login Terakhir</option>
               <option value="liked">Urutkan: Lagu Disukai Terbanyak</option>
               <option value="playlists">Urutkan: Playlist Terbanyak</option>
@@ -1809,55 +2240,66 @@
       </section>
 
       <!-- =====================================================
-           PAGE 5: API & DIAGNOSTICS (DIAGNOSTIK)
+           PAGE 5: DIAGNOSTICS & REST INSPECTOR (DIAGNOSTIK)
            ===================================================== -->
-      <section id="page-diagnostics" class="page-view hidden">
-        <div class="page-header">
+      <section id="page-diagnostics" class="page-view sl-rise hidden">
+        <div class="sl-page-head">
           <div>
-            <h1>Diagnostik Sistem &amp; Inspektor Endpoint REST</h1>
-            <p>Uji waktu respons server langsung, verifikasi konfigurasi OAuth/Auth VPS, dan telusuri seluruh endpoint terdaftar.</p>
+            <h1>Diagnostik Node &amp; Inspektor REST</h1>
+            <p>Uji latensi endpoint health secara langsung, periksa OAuth VPS, dan telusuri route API terdaftar.</p>
           </div>
           <button type="button" id="diagTestLatencyBtn" class="btn btn-primary">Uji Latensi /api/health</button>
         </div>
 
-        <div class="diag-grid" id="diagChecksWrap">
-          <div class="diag-cell">
-            <div class="diag-k">Latensi Health Check</div>
-            <div class="diag-v" id="diagLatencyValue">Belum diuji</div>
+        <div class="grid-3" id="diagChecksWrap">
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Latensi Health Check</div>
+            <div class="kpi-v" id="diagLatencyValue" style="font-size:15px;">Belum diuji</div>
           </div>
-          <div class="diag-cell">
-            <div class="diag-k">Mode Autentikasi API</div>
-            <div class="diag-v" id="diagApiAuthState">-</div>
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Mode Autentikasi API</div>
+            <div class="kpi-v" id="diagApiAuthState" style="font-size:15px;">-</div>
           </div>
-          <div class="diag-cell">
-            <div class="diag-k">Google OAuth &amp; Docs Publik</div>
-            <div class="diag-v" id="diagOAuthDocsState">-</div>
+          <div class="sl-card kpi-card">
+            <div class="kpi-k">Google OAuth &amp; Docs</div>
+            <div class="kpi-v" id="diagOAuthDocsState" style="font-size:15px;">-</div>
           </div>
         </div>
 
-        <div class="panel panel-stack">
-          <div class="panel-head">
+        <div class="sl-card sl-card-pad" style="margin-bottom:16px;">
+          <div class="card-head" style="margin-bottom:10px;">
             <div>
-              <h2 class="panel-title">URL Callback Google OAuth VPS</h2>
-              <p class="panel-sub">Pastikan URL ini terdaftar pada Authorized Redirect URIs di Google Cloud Console saat deployment VPS.</p>
+              <h2 class="card-title">URL Callback Google OAuth VPS</h2>
+              <p class="card-sub">Daftarkan URL ini di Authorized Redirect URIs Google Cloud Console.</p>
             </div>
-            <button type="button" id="diagCopyCallbackBtn" class="btn btn-sm">Salin URL Callback</button>
+            <button type="button" id="diagCopyCallbackBtn" class="sl-copy-btn" aria-label="Salin URL Callback" title="Salin URL Callback">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
           </div>
-          <div class="mono" id="diagCallbackUrl" style="font-size:13px;color:var(--cyan);word-break:break-all;">-</div>
+          <div class="mono" id="diagCallbackUrl" style="font-size:13px;color:var(--sl-accent-2);overflow-wrap:anywhere;">-</div>
         </div>
 
-        <div class="panel">
-          <div class="panel-head">
+        <div class="sl-card sl-card-pad">
+          <div class="card-head">
             <div>
-              <h2 class="panel-title">Endpoint REST Terdaftar</h2>
-              <p class="panel-sub">Daftar live dari server backend untuk audit integrasi APK dan klien web.</p>
+              <h2 class="card-title">Endpoint REST Terdaftar</h2>
+              <p class="card-sub">Daftar live seluruh route backend untuk audit integrasi klien.</p>
             </div>
-            <span class="quiet-meta" id="routesCountBadge">0 endpoint</span>
+            <span class="sl-quiet-meta" id="routesCountBadge">0 endpoint</span>
           </div>
 
           <div class="toolbar-row">
-            <input id="routeSearchInput" class="input" type="search" placeholder="Cari path endpoint atau deskripsi..." style="max-width:340px;">
-            <select id="routeMethodFilter" class="select ribbon-select" aria-label="Filter metode HTTP">
+            <div class="sl-search" style="width:20rem;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input id="routeSearchInput" type="search" placeholder="Cari path atau deskripsi endpoint...">
+            </div>
+            <select id="routeMethodFilter" class="select compact-select" aria-label="Filter metode HTTP">
               <option value="ALL">Semua Metode</option>
               <option value="GET">GET</option>
               <option value="POST">POST</option>
@@ -1872,7 +2314,11 @@
       </section>
     </main>
 
-    <!-- Mobile Bottom App Tabbar -->
+    <footer class="sl-footer">
+      Archys Music Operations Console · <a href="/docs" target="_blank" rel="noopener noreferrer" class="sl-link-btn">API Docs</a>
+    </footer>
+
+    <!-- Mobile Bottom Tabbar -->
     <nav class="bottom-tabbar" aria-label="Navigasi Bawah Admin">
       <button type="button" class="bottom-tab-btn active" data-page="overview">Ikhtisar</button>
       <button type="button" class="bottom-tab-btn" data-page="releases">Rilis</button>
