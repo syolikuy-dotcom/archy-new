@@ -191,6 +191,13 @@ class AppSettingsState {
   final bool notifyUpdates;
   final int dismissedUpdateBuildCode;
   final String installClientId;
+  final String customServerUrl;
+
+  String get effectiveBaseUrl => AppConfig.sanitizeCompiledUrl(
+        customServerUrl.trim().isNotEmpty
+            ? customServerUrl
+            : AppConfig.defaultBaseUrl,
+      );
 
   const AppSettingsState({
     required this.audioQuality,
@@ -361,6 +368,7 @@ class AppSettingsState {
     this.notifyUpdates = true,
     this.dismissedUpdateBuildCode = 0,
     this.installClientId = '',
+    this.customServerUrl = '',
   });
 
   int get activePerformanceFeaturesCount {
@@ -546,6 +554,7 @@ class AppSettingsState {
     bool? notifyUpdates,
     int? dismissedUpdateBuildCode,
     String? installClientId,
+    String? customServerUrl,
   }) {
     return AppSettingsState(
       audioQuality: audioQuality ?? this.audioQuality,
@@ -716,6 +725,7 @@ class AppSettingsState {
       notifyUpdates: notifyUpdates ?? this.notifyUpdates,
       dismissedUpdateBuildCode: dismissedUpdateBuildCode ?? this.dismissedUpdateBuildCode,
       installClientId: installClientId ?? this.installClientId,
+      customServerUrl: customServerUrl ?? this.customServerUrl,
     );
   }
 }
@@ -1007,8 +1017,18 @@ class SettingsNotifier extends StateNotifier<AppSettingsState> {
             notifyUpdates: _prefs.getBool('notify_updates') ?? true,
             dismissedUpdateBuildCode: _prefs.getInt('dismissed_update_build_code') ?? 0,
             installClientId: _loadOrCreateInstallClientId(_prefs),
+            customServerUrl: _loadSanitizedCustomServerUrl(_prefs),
           ),
         );
+
+  static String _loadSanitizedCustomServerUrl(SharedPreferences prefs) {
+    final raw = (prefs.getString('custom_server_url') ?? '').trim();
+    if (raw.isEmpty || raw.contains('de1.bot-hosting.cloud')) {
+      if (raw.isNotEmpty) prefs.remove('custom_server_url');
+      return '';
+    }
+    return AppConfig.sanitizeCompiledUrl(raw);
+  }
 
   static double _loadCalibratedGlassOpacity(SharedPreferences prefs) {
     final stored = prefs.getDouble('liquid_glass_opacity');
@@ -2047,6 +2067,18 @@ class SettingsNotifier extends StateNotifier<AppSettingsState> {
     await _prefs.setString('crash_report_mode', mode);
     state = state.copyWith(crashReportMode: mode);
   }
+
+  Future<void> setCustomServerUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) {
+      await _prefs.remove('custom_server_url');
+      state = state.copyWith(customServerUrl: '');
+      return;
+    }
+    final sanitized = AppConfig.sanitizeCompiledUrl(trimmed);
+    await _prefs.setString('custom_server_url', sanitized);
+    state = state.copyWith(customServerUrl: sanitized);
+  }
 }
 
 final settingsProvider = StateNotifierProvider<SettingsNotifier, AppSettingsState>((ref) {
@@ -2062,11 +2094,12 @@ final apiClientProvider = Provider<MusicApiClient>((ref) {
         s.appLanguage,
         s.contentLanguage,
         s.contentRegion,
+        s.effectiveBaseUrl,
       ),
     ),
   );
   return MusicApiClient(
-    baseUrl: AppConfig.defaultBaseUrl,
+    baseUrl: cfg.$5,
     apiKey: AppConfig.defaultApiKey,
     prefs: prefs,
     hl: cfg.$3 == 'auto' ? (cfg.$2.isIndonesian ? 'id' : 'en') : cfg.$3,

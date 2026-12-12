@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../services/archys_network_client.dart';
 import '../../services/device_permissions_service.dart';
 import '../../state/player_provider.dart';
 import '../../state/settings_provider.dart';
@@ -16,6 +17,237 @@ import '../widgets/lunarellys_logo.dart';
 import '../widgets/permissions_sheet.dart';
 import '../widgets/subscreen_mini_player.dart';
 import 'detail_screens.dart' show EqualizerScreen;
+
+Future<bool> showArchysServerDiagnosticsSheet(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  var running = true;
+  ArchysServerDiagnosticReport? report;
+  var started = false;
+  var urlChanged = false;
+
+  await showLiquidGlassSheet<void>(
+    context: context,
+    maxHeightFactor: 0.78,
+    builder: (ctx) {
+      return StatefulBuilder(
+        builder: (sctx, setModalState) {
+          Future<void> runProbe() async {
+            setModalState(() => running = true);
+            final target = ref.read(settingsProvider).effectiveBaseUrl;
+            final res = await ArchysNetworkClient.runDiagnostics(
+              target,
+              apiKey: AppConfig.defaultApiKey,
+            );
+            if (!sctx.mounted) return;
+            setModalState(() {
+              report = res;
+              running = false;
+            });
+          }
+
+          if (!started) {
+            started = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              runProbe();
+            });
+          }
+
+          final ink = AppColors.inkOf(sctx);
+          final sub = AppColors.subOf(sctx);
+          final isDark = AppColors.isDark(sctx);
+          final curUrl = ref.read(settingsProvider).effectiveBaseUrl;
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Diagnostik Server Archys',
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    curUrl,
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 12.5,
+                      color: sub,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (running)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 28),
+                      child: Center(child: CupertinoActivityIndicator()),
+                    )
+                  else if (report != null)
+                    IosGroupedListCard(
+                      radius: 18,
+                      dividerIndent: 16,
+                      children: [
+                        ListTile(
+                          leading: Icon(
+                            report!.reachable
+                                ? CupertinoIcons.checkmark_seal_fill
+                                : CupertinoIcons.xmark_octagon_fill,
+                            color: report!.reachable
+                                ? AppColors.iosGreen
+                                : AppColors.iosRed,
+                          ),
+                          title: Text(
+                            report!.reachable
+                                ? 'Server Terhubung'
+                                : 'Koneksi Gagal',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: ink,
+                            ),
+                          ),
+                          subtitle: Text(
+                            report!.summaryLine,
+                            style: TextStyle(fontSize: 13, color: sub),
+                          ),
+                          trailing: report!.serverVersion != null
+                              ? Text(
+                                  'v${report!.serverVersion}',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 12,
+                                    color: sub,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        ListTile(
+                          leading: Icon(
+                            CupertinoIcons.globe,
+                            color: ink,
+                            size: 20,
+                          ),
+                          title: const Text('DNS Perangkat (IPv4)'),
+                          subtitle: Text(
+                            report!.osIpv4.isNotEmpty
+                                ? report!.osIpv4.join(', ')
+                                : (report!.osDnsError ?? 'Tidak tersedia'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: sub),
+                          ),
+                        ),
+                        ListTile(
+                          leading: Icon(
+                            CupertinoIcons.lock_shield,
+                            color: ink,
+                            size: 20,
+                          ),
+                          title: const Text('DNS-over-HTTPS (1.1.1.1)'),
+                          subtitle: Text(
+                            report!.dohIpv4.isNotEmpty
+                                ? report!.dohIpv4.join(', ')
+                                : (report!.dohError ?? 'Tidak tersedia'),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: sub),
+                          ),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(46),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: running
+                              ? null
+                              : () async {
+                                  final ctrl = TextEditingController(
+                                    text: curUrl,
+                                  );
+                                  final next = await showArchysGlassDialog<String>(
+                                    context: sctx,
+                                    title: const Text('Alamat Server Archys'),
+                                    content: TextField(
+                                      controller: ctrl,
+                                      keyboardType: TextInputType.url,
+                                      decoration: const InputDecoration(
+                                        hintText: AppConfig.fallbackNodeUrl,
+                                      ),
+                                    ),
+                                    actionsBuilder: (dctx) => [
+                                      TextButton(
+                                        onPressed: () => Navigator.pop(
+                                          dctx,
+                                          AppConfig.fallbackNodeUrl,
+                                        ),
+                                        child: const Text('Reset Default'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () => Navigator.pop(
+                                          dctx,
+                                          ctrl.text.trim(),
+                                        ),
+                                        child: const Text('Simpan'),
+                                      ),
+                                    ],
+                                  );
+                                  ctrl.dispose();
+                                  if (next != null) {
+                                    await ref
+                                        .read(settingsProvider.notifier)
+                                        .setCustomServerUrl(
+                                          next == AppConfig.fallbackNodeUrl
+                                              ? ''
+                                              : next,
+                                        );
+                                    urlChanged = true;
+                                    await runProbe();
+                                  }
+                                },
+                          icon: const Icon(CupertinoIcons.pencil, size: 17),
+                          label: const Text('Ubah URL'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: isDark
+                                ? Colors.white
+                                : const Color(0xFF101216),
+                            foregroundColor: isDark
+                                ? const Color(0xFF101216)
+                                : Colors.white,
+                            minimumSize: const Size.fromHeight(46),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: running ? null : runProbe,
+                          icon: const Icon(CupertinoIcons.refresh, size: 17),
+                          label: const Text('Uji Lagi'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+  return urlChanged || (report?.reachable == true);
+}
 
 Future<T?> showAuvalysOptionPicker<T>(
   BuildContext context, {
@@ -488,6 +720,19 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   title: 'Buka tautan YouTube Music di ${AppConfig.appName}',
                   trailingValue: st.openYtLinksInApp ? 'Aktif' : 'Nonaktif',
                   onTap: () => n.setOpenYtLinksInApp(!st.openYtLinksInApp),
+                ),
+              ],
+            ),
+            _settingsSectionCard(
+              context,
+              header: 'Server & Dengar Bersama',
+              children: [
+                _settingsNavTile(
+                  context,
+                  icon: CupertinoIcons.antenna_radiowaves_left_right,
+                  title: 'Server Archys & Diagnostik',
+                  subtitle: st.effectiveBaseUrl,
+                  onTap: () => showArchysServerDiagnosticsSheet(context, ref),
                 ),
               ],
             ),

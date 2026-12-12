@@ -21,6 +21,7 @@ import '../widgets/media_card.dart';
 import '../widgets/subscreen_mini_player.dart';
 import '../widgets/track_tile.dart';
 import 'auth_screen.dart';
+import 'settings_subscreens.dart' show showArchysServerDiagnosticsSheet;
 import 'ytm_login_screen.dart';
 export 'settings_screen.dart';
 
@@ -2755,43 +2756,80 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
       auth = ref.read(authProvider);
     }
     final token = auth.sessionToken;
-    try {
-      final roomsFuture =
-          api.listListenTogetherRooms(clientId: clientId, token: token);
-      final chatFuture = api.getGlobalChat(clientId: clientId, token: token);
-      final roomsRes = await roomsFuture;
-      final chatRes = await chatFuture;
-      if (!mounted) return;
-      final prevPinText = _pinnedNote?.text ?? '';
-      final nextPinText = chatRes.pinnedNote?.text ?? '';
-      setState(() {
-        _publicRooms = roomsRes.rooms;
-        _globalMessages = chatRes.messages;
-        _pinnedNote = chatRes.pinnedNote;
-        if (nextPinText.isNotEmpty && nextPinText != prevPinText) {
-          _pinnedDismissed = false;
-        }
-        _activeRoomsCount = chatRes.activeRoomsCount > 0
-            ? chatRes.activeRoomsCount
-            : roomsRes.rooms.length;
-        if (chatRes.allowedReactions.isNotEmpty) {
-          _allowedReactions = chatRes.allowedReactions;
-        }
-        _onlineCount = roomsRes.onlineCount > chatRes.onlineCount
-            ? roomsRes.onlineCount
-            : (chatRes.onlineCount > 0 ? chatRes.onlineCount : 1);
-        _lobbyError = null;
-        _lobbyLoading = false;
-      });
-    } catch (err) {
-      if (!mounted) return;
+    ({int onlineCount, List<ListenTogetherRoom> rooms})? roomsRes;
+    ({
+      int onlineCount,
+      int activeRoomsCount,
+      List<String> sampleHandles,
+      GlobalChatPinnedNote? pinnedNote,
+      List<String> allowedReactions,
+      List<GlobalChatMessage> messages,
+    })? chatRes;
+    Object? firstErr;
+
+    await Future.wait([
+      api
+          .listListenTogetherRooms(clientId: clientId, token: token)
+          .then((res) => roomsRes = res)
+          .catchError((Object e) {
+        firstErr ??= e;
+        return (onlineCount: 0, rooms: const <ListenTogetherRoom>[]);
+      }),
+      api
+          .getGlobalChat(clientId: clientId, token: token)
+          .then((res) => chatRes = res)
+          .catchError((Object e) {
+        firstErr ??= e;
+        return (
+          onlineCount: 0,
+          activeRoomsCount: 0,
+          sampleHandles: const <String>[],
+          pinnedNote: null,
+          allowedReactions: const <String>[],
+          messages: const <GlobalChatMessage>[],
+        );
+      }),
+    ]);
+
+    if (!mounted) return;
+    if (roomsRes == null && chatRes == null) {
       if (!silent || (_publicRooms.isEmpty && _globalMessages.isEmpty)) {
         setState(() {
-          _lobbyError = err.toString();
+          _lobbyError = (firstErr ??
+                  'Gagal terhubung ke server Archys. Periksa koneksi internet atau coba lagi.')
+              .toString();
           _lobbyLoading = false;
         });
       }
+      return;
     }
+
+    final prevPinText = _pinnedNote?.text ?? '';
+    final nextPinText = chatRes?.pinnedNote?.text ?? prevPinText;
+    setState(() {
+      if (roomsRes != null) {
+        _publicRooms = roomsRes!.rooms;
+      }
+      if (chatRes != null) {
+        _globalMessages = chatRes!.messages;
+        _pinnedNote = chatRes!.pinnedNote;
+        if (nextPinText.isNotEmpty && nextPinText != prevPinText) {
+          _pinnedDismissed = false;
+        }
+        if (chatRes!.allowedReactions.isNotEmpty) {
+          _allowedReactions = chatRes!.allowedReactions;
+        }
+      }
+      final roomsCountFromChat = chatRes?.activeRoomsCount ?? 0;
+      _activeRoomsCount = roomsCountFromChat > 0
+          ? roomsCountFromChat
+          : _publicRooms.length;
+      final rOnline = roomsRes?.onlineCount ?? 0;
+      final cOnline = chatRes?.onlineCount ?? 0;
+      _onlineCount = rOnline > cOnline ? rOnline : (cOnline > 0 ? cOnline : 1);
+      _lobbyError = null;
+      _lobbyLoading = false;
+    });
   }
 
   Future<void> _pollActiveRoom() async {
@@ -5438,25 +5476,56 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
                     style: TextStyle(fontSize: 13, color: sub),
                   ),
                   const SizedBox(height: 14),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor:
-                          isDark ? Colors.white : const Color(0xFF101216),
-                      foregroundColor:
-                          isDark ? const Color(0xFF101216) : Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              isDark ? Colors.white : const Color(0xFF101216),
+                          foregroundColor:
+                              isDark ? const Color(0xFF101216) : Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _lobbyLoading = true;
+                            _lobbyError = null;
+                          });
+                          unawaited(_refreshLobbyAndChat());
+                        },
+                        icon: const Icon(CupertinoIcons.refresh, size: 16),
+                        label: const Text('Coba lagi'),
                       ),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _lobbyLoading = true;
-                        _lobbyError = null;
-                      });
-                      unawaited(_refreshLobbyAndChat());
-                    },
-                    icon: const Icon(CupertinoIcons.refresh, size: 16),
-                    label: const Text('Coba lagi'),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: ink,
+                          side: BorderSide(color: AppColors.hairlineOf(context)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        onPressed: () async {
+                          final ok = await showArchysServerDiagnosticsSheet(
+                            context,
+                            ref,
+                          );
+                          if (ok && mounted) {
+                            setState(() {
+                              _lobbyLoading = true;
+                              _lobbyError = null;
+                            });
+                            unawaited(_refreshLobbyAndChat());
+                          }
+                        },
+                        icon: const Icon(CupertinoIcons.wrench, size: 15),
+                        label: const Text('Diagnostik'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -5794,23 +5863,56 @@ class _ListenTogetherScreenState extends ConsumerState<ListenTogetherScreen> {
                                 style: TextStyle(fontSize: 13, color: sub),
                               ),
                               const SizedBox(height: 14),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF101216),
-                                  foregroundColor: isDark
-                                      ? const Color(0xFF101216)
-                                      : Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(999),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 10,
+                                runSpacing: 8,
+                                children: [
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF101216),
+                                      foregroundColor: isDark
+                                          ? const Color(0xFF101216)
+                                          : Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                    ),
+                                    onPressed: () =>
+                                        unawaited(_refreshLobbyAndChat()),
+                                    icon: const Icon(CupertinoIcons.refresh,
+                                        size: 16),
+                                    label: const Text('Muat ulang'),
                                   ),
-                                ),
-                                onPressed: () =>
-                                    unawaited(_refreshLobbyAndChat()),
-                                icon: const Icon(CupertinoIcons.refresh,
-                                    size: 16),
-                                label: const Text('Muat ulang'),
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: ink,
+                                      side: BorderSide(
+                                        color: AppColors.hairlineOf(context),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                    ),
+                                    onPressed: () async {
+                                      final ok =
+                                          await showArchysServerDiagnosticsSheet(
+                                        context,
+                                        ref,
+                                      );
+                                      if (ok && mounted) {
+                                        unawaited(_refreshLobbyAndChat());
+                                      }
+                                    },
+                                    icon: const Icon(CupertinoIcons.wrench,
+                                        size: 15),
+                                    label: const Text('Diagnostik'),
+                                  ),
+                                ],
                               ),
                             ],
                           )

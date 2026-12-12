@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/music_models.dart';
+import '../../services/archys_network_client.dart';
 import '../../services/device_permissions_service.dart';
 import '../../state/dynamic_island_provider.dart';
 import '../../state/library_provider.dart';
@@ -281,8 +282,9 @@ class _MainShellState extends ConsumerState<MainShell>
 
     unawaited(() async {
       try {
-        final client = HttpClient()
-          ..connectionTimeout = const Duration(seconds: 12);
+        final client = ArchysNetworkClient.createHttpClient(
+          connectTimeout: const Duration(seconds: 12),
+        );
         _sseHttpClient = client;
         final req = await client.getUrl(uri);
         req.headers.set('Accept', 'text/event-stream');

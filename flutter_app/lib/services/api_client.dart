@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/config/app_config.dart';
 import '../models/music_models.dart';
+import 'archys_network_client.dart';
 import 'direct_lyrics_service.dart';
 import 'external_import_service.dart';
 import 'innertube_service.dart';
@@ -29,14 +30,19 @@ class MusicApiClient {
     _dio = Dio(
       BaseOptions(
         baseUrl: this.baseUrl,
-        connectTimeout: const Duration(seconds: 12),
+        connectTimeout: const Duration(seconds: 15),
         sendTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 25),
         headers: {
           'Accept': 'application/json',
+          'User-Agent': ArchysNetworkClient.userAgent,
           if (apiKey.trim().isNotEmpty) 'X-API-Key': apiKey.trim(),
         },
       ),
+    );
+    ArchysNetworkClient.configureDio(
+      _dio,
+      connectTimeout: const Duration(seconds: 15),
     );
     innerTube = InnerTubeService(prefs: prefs, hl: hl, gl: gl);
     lyricsService = DirectLyricsService(innerTube: innerTube);
@@ -354,6 +360,15 @@ class MusicApiClient {
           } catch (_) {}
         }
         if (status != null) {
+          if (status == 502 ||
+              status == 503 ||
+              status == 504 ||
+              (status >= 520 && status <= 530)) {
+            return MusicApiException(
+              'Server backend Archys sedang offline atau restart sementara (HTTP $status). Pastikan server Node di VPS aktif.',
+              statusCode: status,
+            );
+          }
           return MusicApiException('Server merespons dengan status HTTP $status', statusCode: status);
         }
       }
@@ -387,6 +402,18 @@ class MusicApiClient {
           err.error is SocketException ||
           underlying.contains('SocketException') ||
           underlying.contains('HandshakeException')) {
+        final lower = underlying.toLowerCase();
+        if (lower.contains('handshake') || lower.contains('certificate')) {
+          return const MusicApiException(
+            'Gagal terhubung ke server Archys (koneksi TLS terganggu jaringan/ISP). Ketuk Diagnostik atau coba jaringan lain.',
+          );
+        }
+        if (lower.contains('failed host lookup') ||
+            lower.contains('no address associated')) {
+          return const MusicApiException(
+            'Gagal terhubung ke server Archys (DNS gagal mengurai alamat). Ketuk Diagnostik atau aktifkan DNS Pribadi.',
+          );
+        }
         return const MusicApiException(
           'Gagal terhubung ke server Archys. Periksa koneksi internet atau coba lagi.',
         );
@@ -404,11 +431,15 @@ class MusicApiClient {
 
   bool _isTransientNetworkError(Object err) {
     if (err is! DioException) return false;
+    final underlying = err.error?.toString() ?? '';
     return err.type == DioExceptionType.connectionError ||
         err.type == DioExceptionType.connectionTimeout ||
         err.type == DioExceptionType.sendTimeout ||
-        (err.type == DioExceptionType.unknown &&
-            (err.error is SocketException || err.error is HttpException));
+        err.error is SocketException ||
+        err.error is HttpException ||
+        err.error is HandshakeException ||
+        underlying.contains('SocketException') ||
+        underlying.contains('HandshakeException');
   }
 
   Future<Map<String, dynamic>> _getJson(
@@ -418,7 +449,8 @@ class MusicApiClient {
     Dio? client,
   }) async {
     final target = client ?? _dio;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    final host = Uri.tryParse(baseUrl)?.host ?? '';
+    for (var attempt = 0; attempt < 3; attempt++) {
       try {
         final mergedHeaders = attempt == 0
             ? headers
@@ -440,8 +472,11 @@ class MusicApiClient {
         }
         return map;
       } catch (err) {
-        if (attempt == 0 && _isTransientNetworkError(err)) {
-          await Future.delayed(const Duration(milliseconds: 250));
+        if (attempt < 2 && _isTransientNetworkError(err)) {
+          if (host.isNotEmpty) {
+            ArchysNetworkClient.onConnectionFailure(host, err);
+          }
+          await Future.delayed(Duration(milliseconds: 180 * (attempt + 1)));
           continue;
         }
         throw _toApiError(err);
@@ -458,7 +493,8 @@ class MusicApiClient {
     Dio? client,
   }) async {
     final target = client ?? _dio;
-    for (var attempt = 0; attempt < 2; attempt++) {
+    final host = Uri.tryParse(baseUrl)?.host ?? '';
+    for (var attempt = 0; attempt < 3; attempt++) {
       try {
         final mergedHeaders = attempt == 0
             ? headers
@@ -480,8 +516,11 @@ class MusicApiClient {
         }
         return map;
       } catch (err) {
-        if (attempt == 0 && _isTransientNetworkError(err)) {
-          await Future.delayed(const Duration(milliseconds: 250));
+        if (attempt < 2 && _isTransientNetworkError(err)) {
+          if (host.isNotEmpty) {
+            ArchysNetworkClient.onConnectionFailure(host, err);
+          }
+          await Future.delayed(Duration(milliseconds: 180 * (attempt + 1)));
           continue;
         }
         throw _toApiError(err);

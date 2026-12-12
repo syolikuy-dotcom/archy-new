@@ -2,6 +2,7 @@ import 'dart:ui';
 
 class AppConfig {
   static const String _fallbackNodeUrl = 'https://archys.wanspace.biz.id';
+  static const String fallbackNodeUrl = _fallbackNodeUrl;
 
   static const String defaultBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
@@ -28,8 +29,15 @@ class AppConfig {
       '100% open-source, bebas pelacak tersembunyi & tanpa telemetri pihak ketiga.';
 
   static String sanitizeCompiledUrl(String raw) {
-    final trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
+    var trimmed = raw.trim().replaceAll(RegExp(r'/+$'), '');
     if (trimmed.isEmpty || trimmed.contains('de1.bot-hosting.cloud')) {
+      return _fallbackNodeUrl;
+    }
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      trimmed = 'https://$trimmed';
+    }
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed == null || parsed.host.isEmpty) {
       return _fallbackNodeUrl;
     }
     return trimmed;

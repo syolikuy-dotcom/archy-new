@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/music_models.dart';
+import '../../services/archys_network_client.dart';
 import '../../state/settings_provider.dart';
 import 'liquid_glass.dart';
 
@@ -340,7 +341,12 @@ class _UpdateInfoDownloadDialogState extends State<_UpdateInfoDownloadDialog> {
         BaseOptions(
           connectTimeout: const Duration(seconds: 12),
           receiveTimeout: const Duration(minutes: 4),
+          headers: {'User-Agent': ArchysNetworkClient.userAgent},
         ),
+      );
+      ArchysNetworkClient.configureDio(
+        dio,
+        connectTimeout: const Duration(seconds: 12),
       );
       await dio.download(
         widget.info.apkUrl,
