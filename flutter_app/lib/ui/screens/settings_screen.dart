@@ -118,7 +118,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ),
     _SettingSearchEntry(
       title: 'Tentang Archys',
-      keywords: 'tentang versi 5.0.0 pembaruan wtf.w4n_ iwanlapar telegram instagram tiktok traktir kopi lisensi',
+      keywords: 'tentang versi 5.0.0 pembaruan wtf.w4n_ instagram tiktok traktir kopi lisensi',
       category: 'Tentang',
       icon: CupertinoIcons.info_circle,
       screenBuilder: () => const AboutScreen(),
@@ -1219,15 +1219,6 @@ class _AboutScreenState extends ConsumerState<AboutScreen> {
               radius: 22,
               dividerIndent: 56,
               children: [
-                ListTile(
-                  leading: TelegramLogoIcon(size: 22, color: ink),
-                  title: Text('Telegram', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),
-                  trailing: Text(AppConfig.developerTelegram, style: TextStyle(color: sub, fontSize: 14)),
-                  onTap: () => launchUrl(
-                    Uri.parse('https://t.me/Iwanlapar'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                ),
                 ListTile(
                   leading: InstagramLogoIcon(size: 22, color: ink),
                   title: Text('Instagram', style: TextStyle(fontWeight: FontWeight.w600, color: ink)),

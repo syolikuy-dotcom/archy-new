@@ -11,8 +11,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "build": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/app-update-store.js src/lib/notification-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js",
-    "lint": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/app-update-store.js src/lib/notification-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js"
+    "build": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/db.js src/lib/community-store.js src/lib/app-update-store.js src/lib/notification-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js",
+    "lint": "node --check index.js src/server.js src/config.js src/middleware.js src/routes.js src/auth-routes.js src/lib/db.js src/lib/community-store.js src/lib/app-update-store.js src/lib/notification-store.js src/lib/cache.js src/lib/http.js src/lib/user-store.js src/routes-registry.js src/docs.js src/index-page.js src/web/dashboard.js src/scrapers/music.js src/scrapers/search.js src/scrapers/youtube.js src/scrapers/downloader-v1.js src/scrapers/downloader-v2.js src/scrapers/downloader-v3.js"
   },
   "dependencies": {
     "@distube/ytdl-core": "^5.2.1",

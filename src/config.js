@@ -1,5 +1,8 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ensureDataDirSync, getDataDir } from './lib/db.js';
 
 function readInt(names, fallback, min, max) {
   for (const name of names) {
@@ -15,11 +18,44 @@ function readKeys() {
   return raw.split(',').map((k) => k.trim()).filter(Boolean);
 }
 
+function resolvePersistentSecret() {
+  const envSecret = (process.env.SESSION_SECRET || '').trim();
+  if (envSecret) {
+    return crypto.createHash('sha256').update(envSecret).digest();
+  }
+  try {
+    ensureDataDirSync();
+    const secretFile = path.resolve(getDataDir(), '.session-secret');
+    if (fs.existsSync(secretFile)) {
+      const hex = fs.readFileSync(secretFile, 'utf8').trim();
+      if (/^[a-f0-9]{64}$/i.test(hex)) {
+        return Buffer.from(hex, 'hex');
+      }
+    }
+    const generated = crypto.randomBytes(32);
+    fs.writeFileSync(secretFile, generated.toString('hex'), { encoding: 'utf8', mode: 0o600 });
+    try { fs.chmodSync(secretFile, 0o600); } catch {}
+    return generated;
+  } catch {
+    return crypto.randomBytes(32);
+  }
+}
+
+function resolveTrustProxy() {
+  const raw = (process.env.TRUST_PROXY || '1').trim().toLowerCase();
+  if (raw === 'false' || raw === '0') return false;
+  if (raw === 'true') return true;
+  const num = parseInt(raw, 10);
+  return Number.isFinite(num) && num >= 0 ? num : 1;
+}
+
 export const config = {
   serviceName: 'Archys',
   appVersion: '5.0.0',
   developer: 'wtf.w4n_',
+  host: (process.env.HOST || '0.0.0.0').trim() || '0.0.0.0',
   port: readInt(['PORT', 'SERVER_PORT'], 3000, 1, 65535),
+  trustProxy: resolveTrustProxy(),
   apiKeys: readKeys(),
   rateLimitWindowMs: readInt(['RATE_LIMIT_WINDOW_MS'], 60000, 1000, 3600000),
   rateLimitMax: readInt(['RATE_LIMIT_MAX'], 300, 1, 10000),
@@ -32,9 +68,7 @@ export const config = {
   logLevel: (process.env.LOG_LEVEL || 'info').toLowerCase(),
   nodeEnv: process.env.NODE_ENV || 'production',
   webTokenSecret: crypto.randomBytes(32),
-  sessionSecret: process.env.SESSION_SECRET
-    ? crypto.createHash('sha256').update(process.env.SESSION_SECRET).digest()
-    : crypto.randomBytes(32),
+  sessionSecret: resolvePersistentSecret(),
   googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
   googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || '').trim(),
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || process.env.APP_URL || '').trim().replace(/\/+$/, ''),

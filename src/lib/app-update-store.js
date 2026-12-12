@@ -1,8 +1,6 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { readJsonStoreSync, writeJsonStoreSync, registerStoreMeta } from './db.js';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const UPDATE_FILE = path.resolve(DATA_DIR, 'app-update.json');
+const UPDATE_FILE = 'app-update.json';
 
 const MAX_CLIENTS = 5000;
 const CLIENT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -152,28 +150,28 @@ function normalizeUpdatePayload(raw) {
 
 function readFromDisk() {
   if (cachedUpdate) return cachedUpdate;
-  try {
-    if (fs.existsSync(UPDATE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(UPDATE_FILE, 'utf8'));
-      cachedUpdate = normalizeUpdatePayload(parsed);
-      return cachedUpdate;
-    }
-  } catch {
-    // Fallback to clean state
-  }
-  cachedUpdate = { ...DEFAULT_UPDATE };
+  cachedUpdate = readJsonStoreSync(
+    UPDATE_FILE,
+    () => ({ ...DEFAULT_UPDATE }),
+    (parsed) => normalizeUpdatePayload(parsed)
+  );
   return cachedUpdate;
 }
 
 function persistToDisk(next) {
   cachedUpdate = next;
-  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-  const tmp = `${UPDATE_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(tmp, UPDATE_FILE);
-  try { fs.chmodSync(UPDATE_FILE, 0o600); } catch {}
+  writeJsonStoreSync(UPDATE_FILE, next);
   return next;
 }
+
+registerStoreMeta('appUpdate', {
+  filename: UPDATE_FILE,
+  count: () => (readFromDisk().updatedAt ? 1 : 0),
+  flush: () => {
+    if (cachedUpdate) writeJsonStoreSync(UPDATE_FILE, cachedUpdate);
+  },
+  exportSafe: () => readFromDisk()
+});
 
 export function getAppUpdateConfig() {
   return { ...readFromDisk() };

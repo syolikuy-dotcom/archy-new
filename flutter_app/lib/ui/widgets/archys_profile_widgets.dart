@@ -1664,6 +1664,7 @@ class CupertinoMenuItemData {
 /// Full-screen blurred iOS context menu matching "Balas / Salin / Laporkan / Blokir @user" screenshot.
 Future<void> showBlurredCupertinoContextMenu(
   BuildContext context, {
+  Widget Function(BuildContext dialogContext)? topAccessoryBuilder,
   required Widget previewCard,
   required List<CupertinoMenuItemData> items,
 }) async {
@@ -1695,6 +1696,10 @@ Future<void> showBlurredCupertinoContextMenu(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (topAccessoryBuilder != null) ...[
+                        topAccessoryBuilder(dctx),
+                        const SizedBox(height: 10),
+                      ],
                       previewCard,
                       const SizedBox(height: 10),
                       Container(

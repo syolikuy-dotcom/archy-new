@@ -1,8 +1,6 @@
 import { Router } from 'express';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Readable } from 'node:stream';
-import { randomBytes, createHash, timingSafeEqual as cryptoTimingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { config, authEnabled, googleOAuthEnabled, adminConfigured } from './config.js';
 import { TtlCache } from './lib/cache.js';
 import { asyncHandler, downloadRateLimit, requireAdminAuth, adminRateLimit, noStore } from './middleware.js';
@@ -15,6 +13,31 @@ import { downloadV2 } from './scrapers/downloader-v2.js';
 import { downloadV3 } from './scrapers/downloader-v3.js';
 import { HttpError, UpstreamError, extractVideoId } from './lib/http.js';
 import { getAdminUserSummary, getUserStats, getUserById, normalizeUsername } from './lib/user-store.js';
+import { getDatabaseHealth, exportDatabaseSnapshot, flushAllStores } from './lib/db.js';
+import {
+  ALLOWED_REACTIONS,
+  ROOM_CODE_RE,
+  MAX_ROOM_MESSAGES,
+  cleanupListenRooms,
+  persistRoomsToDisk,
+  generateRoomCode,
+  isRoomHostToken,
+  sanitizeParticipantName,
+  sanitizeChatText,
+  sanitizeRoomTrack,
+  clampPositionMs,
+  appendRoomSystemMessage,
+  getGlobalChatSnapshot,
+  appendGlobalChatMessage,
+  toggleGlobalChatReaction,
+  deleteGlobalChatMessageById,
+  setGlobalChatPinnedNote,
+  touchOnlineClient,
+  getOnlineClientSummary,
+  appendChatReport,
+  listChatReports,
+  resolveChatReport
+} from './lib/community-store.js';
 import {
   getAppUpdateConfig,
   setAppUpdateConfig,
@@ -167,20 +190,26 @@ router.post(['/app/heartbeat', '/app/heartbeat/'], noStore, (req, res) => {
 });
 
 router.get(['/admin/overview', '/admin/overview/'], noStore, adminRateLimit, requireAdminAuth, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const mem = process.memoryUsage();
   const userStats = getUserStats();
-  const recentUsers = getAdminUserSummary(50);
+  const recentUsers = getAdminUserSummary(100);
   const clients = getClientStats();
-  const rooms = Array.from(listenRooms.values())
+  const chatSnap = getGlobalChatSnapshot();
+  const reports = listChatReports(40);
+  const rooms = Array.from(roomsMap.values())
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .map((room) => ({
       roomCode: room.roomCode,
+      name: room.name || `Ruang ${room.hostName}`,
       hostName: room.hostName,
+      hostUsername: room.hostUsername || '',
+      isPublic: room.isPublic !== false,
       memberCount: Array.isArray(room.members) ? room.members.length : 0,
       members: Array.isArray(room.members) ? room.members.slice(0, 25) : [],
       trackTitle: room.track?.title || null,
       trackArtist: room.track?.artist || (room.track?.artists?.[0]?.name ?? null),
+      queueCount: Array.isArray(room.queue) ? room.queue.length : 0,
       isPlaying: Boolean(room.isPlaying),
       positionMs: room.positionMs || 0,
       updatedAt: room.updatedAt
@@ -215,10 +244,63 @@ router.get(['/admin/overview', '/admin/overview/'], noStore, adminRateLimit, req
       activeRooms: rooms.length,
       rooms
     },
+    globalChat: {
+      totalMessages: chatSnap.messages.length,
+      pinnedNote: chatSnap.pinnedNote,
+      recentMessages: [...chatSnap.messages].reverse().slice(0, 40)
+    },
+    reports,
+    database: getDatabaseHealth(),
     appUpdate: getAppUpdateConfig(),
     notifications: listNotifications({ limit: 30 }),
     sseClients: getSseClientCount()
   });
+});
+
+router.post('/admin/listen-together/:code/end', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const code = String(req.params.code || '').trim().toUpperCase();
+  const roomsMap = cleanupListenRooms();
+  if (!ROOM_CODE_RE.test(code) || !roomsMap.has(code)) {
+    throw new HttpError('Ruang tidak ditemukan', 404);
+  }
+  roomsMap.delete(code);
+  persistRoomsToDisk();
+  res.json({ success: true, roomCode: code });
+});
+
+router.delete('/admin/global-chat/:id', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  deleteGlobalChatMessageById(req.params.id, { isAdmin: true });
+  res.json({ success: true });
+});
+
+router.post('/admin/global-chat/pin', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const pinnedNote = setGlobalChatPinnedNote({
+    title: req.body?.title,
+    text: req.body?.text
+  });
+  res.json({ success: true, pinnedNote });
+});
+
+router.post('/admin/reports/:id/resolve', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const ok = resolveChatReport(req.params.id, { deleteMessage: Boolean(req.body?.deleteMessage) });
+  if (!ok) throw new HttpError('Laporan tidak ditemukan', 404);
+  res.json({ success: true });
+});
+
+router.post('/admin/cache/flush', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  cache.map.clear();
+  res.json({ success: true, cache: cache.stats() });
+});
+
+router.post('/admin/rooms/cleanup', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  const roomsMap = cleanupListenRooms();
+  flushAllStores();
+  res.json({ success: true, activeRooms: roomsMap.size, database: getDatabaseHealth() });
+});
+
+router.get('/admin/database/export', noStore, adminRateLimit, requireAdminAuth, (req, res) => {
+  res.setHeader('Content-Disposition', 'attachment; filename="archys-db-snapshot.json"');
+  res.json({ success: true, snapshot: exportDatabaseSnapshot() });
 });
 
 function handleSaveAppUpdate(req, res) {
@@ -1083,89 +1165,6 @@ router.get('/download/all', downloadRateLimit, asyncHandler(async (req, res) => 
   throw new UpstreamError('all download engines failed', failures);
 }));
 
-const listenRooms = new Map();
-const LISTEN_ROOM_TTL_MS = 3 * 60 * 60 * 1000;
-const MAX_LISTEN_ROOMS = 2000;
-const ROOM_CODE_RE = /^[A-Z2-9]{6}$/;
-
-const GLOBAL_CHAT_FILE = path.resolve(process.cwd(), 'data', 'global-chat.json');
-const REPORTS_FILE = path.resolve(process.cwd(), 'data', 'chat-reports.json');
-const MAX_GLOBAL_CHAT = 200;
-const ONLINE_WINDOW_MS = 90 * 1000;
-const globalOnlineClients = new Map();
-let globalChatCache = null;
-
-function timingSafeEqualToken(provided, expected) {
-  const hashA = createHash('sha256').update(String(provided || '')).digest();
-  const hashB = createHash('sha256').update(String(expected || '')).digest();
-  return cryptoTimingSafeEqual(hashA, hashB);
-}
-
-function sanitizeParticipantName(raw, fallback) {
-  const cleaned = String(raw || '')
-    .replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
-    .trim()
-    .slice(0, 32);
-  return cleaned || fallback;
-}
-
-function sanitizeChatText(raw, maxLen = 600) {
-  return String(raw || '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
-    .trim()
-    .slice(0, maxLen);
-}
-
-function loadGlobalChat() {
-  if (globalChatCache) return globalChatCache;
-  try {
-    if (fs.existsSync(GLOBAL_CHAT_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(GLOBAL_CHAT_FILE, 'utf8'));
-      if (Array.isArray(parsed)) {
-        globalChatCache = parsed.slice(-MAX_GLOBAL_CHAT);
-        return globalChatCache;
-      }
-    }
-  } catch {
-    // fallback
-  }
-  globalChatCache = [];
-  return globalChatCache;
-}
-
-function persistGlobalChat(list) {
-  globalChatCache = list.slice(-MAX_GLOBAL_CHAT);
-  try {
-    const dir = path.dirname(GLOBAL_CHAT_FILE);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    const tmp = `${GLOBAL_CHAT_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(globalChatCache, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, GLOBAL_CHAT_FILE);
-  } catch (err) {
-    console.warn(`[global-chat] persist skipped: ${err.message}`);
-  }
-  return globalChatCache;
-}
-
-function appendChatReport(report) {
-  try {
-    const dir = path.dirname(REPORTS_FILE);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    let list = [];
-    if (fs.existsSync(REPORTS_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(REPORTS_FILE, 'utf8'));
-      if (Array.isArray(parsed)) list = parsed;
-    }
-    list.push(report);
-    if (list.length > 500) list = list.slice(-500);
-    const tmp = `${REPORTS_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(list, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, REPORTS_FILE);
-  } catch {
-    // ignore report persistence error
-  }
-}
-
 function resolveParticipantIdentity(req, fallbackName = 'Pendengar') {
   const claims = optionalUserAuth(req);
   const stored = claims ? getUserById(claims.sub) : null;
@@ -1173,120 +1172,12 @@ function resolveParticipantIdentity(req, fallbackName = 'Pendengar') {
   const name = stored?.name || claims?.name || sanitizeParticipantName(req.body?.memberName || req.body?.hostName || req.body?.name, fallbackName);
   const username = stored?.username || normalizeUsername(req.body?.username || '');
   const picture = stored?.picture || '';
-  return { id, name, username, picture };
+  return { id, name, username, picture, authenticatedSub: claims?.sub || null };
 }
 
-function sanitizeRoomTrack(rawTrack) {
-  if (!rawTrack || typeof rawTrack !== 'object' || Array.isArray(rawTrack)) {
-    return null;
-  }
-  const id = String(rawTrack.id || rawTrack.videoId || '').trim().slice(0, 64);
-  const title = String(rawTrack.title || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 180);
-  if (!id || !title) return null;
-
-  const artists = Array.isArray(rawTrack.artists)
-    ? rawTrack.artists.slice(0, 8).map((a) => ({
-        id: a?.id ? String(a.id).trim().slice(0, 64) : null,
-        name: String(a?.name || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80)
-      })).filter((a) => a.name)
-    : [];
-
-  const thumbnails = Array.isArray(rawTrack.thumbnails)
-    ? rawTrack.thumbnails.slice(0, 4).map((t) => {
-        const rawUrl = String(t?.url || '').trim();
-        let safeThumb = '';
-        if (rawUrl) {
-          try {
-            const p = new URL(rawUrl);
-            if (p.protocol === 'https:' || p.protocol === 'http:') safeThumb = p.toString().slice(0, 500);
-          } catch {}
-        }
-        return safeThumb ? {
-          url: safeThumb,
-          width: Number.isFinite(Number(t?.width)) ? Math.max(0, Math.min(4096, Number(t.width))) : null,
-          height: Number.isFinite(Number(t?.height)) ? Math.max(0, Math.min(4096, Number(t.height))) : null
-        } : null;
-      }).filter(Boolean)
-    : [];
-
-  let thumbnailUrl = null;
-  if (typeof rawTrack.thumbnailUrl === 'string' && rawTrack.thumbnailUrl.trim()) {
-    try {
-      const p = new URL(rawTrack.thumbnailUrl.trim());
-      if (p.protocol === 'https:' || p.protocol === 'http:') {
-        thumbnailUrl = p.toString().slice(0, 500);
-      }
-    } catch {}
-  }
-
-  return {
-    id,
-    title,
-    type: String(rawTrack.type || 'song').slice(0, 24),
-    artist: typeof rawTrack.artist === 'string'
-      ? rawTrack.artist.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 120)
-      : undefined,
-    artists,
-    durationSeconds: Number.isFinite(Number(rawTrack.durationSeconds))
-      ? Math.max(0, Math.min(86400, Math.round(Number(rawTrack.durationSeconds))))
-      : null,
-    thumbnails,
-    thumbnailUrl,
-    isVideo: Boolean(rawTrack.isVideo),
-    explicit: Boolean(rawTrack.explicit)
-  };
-}
-
-function clampPositionMs(val) {
-  const num = Number(val);
-  if (!Number.isFinite(num) || num < 0) return 0;
-  return Math.min(86400000, Math.floor(num));
-}
-
-function cleanupListenRooms() {
-  const now = Date.now();
-  for (const [code, room] of listenRooms.entries()) {
-    if (now - room.updatedAt > LISTEN_ROOM_TTL_MS) {
-      listenRooms.delete(code);
-    }
-  }
-  while (listenRooms.size >= MAX_LISTEN_ROOMS) {
-    let oldestCode = null;
-    let oldestUpdated = Infinity;
-    for (const [code, room] of listenRooms.entries()) {
-      if (room.updatedAt < oldestUpdated) {
-        oldestUpdated = room.updatedAt;
-        oldestCode = code;
-      }
-    }
-    if (!oldestCode) break;
-    listenRooms.delete(oldestCode);
-  }
-}
-
-function getOnlineChatCount(clientId = null) {
-  const now = Date.now();
-  for (const [id, lastMs] of globalOnlineClients.entries()) {
-    if (now - lastMs > ONLINE_WINDOW_MS) globalOnlineClients.delete(id);
-  }
-  if (clientId) {
-    const cleanId = sanitizeChatText(clientId, 64);
-    if (cleanId) globalOnlineClients.set(cleanId, now);
-  }
-  return Math.max(1, globalOnlineClients.size + listenRooms.size);
-}
-
-function generateRoomCode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = randomBytes(6);
-  let out = '';
-  for (let i = 0; i < 6; i += 1) {
-    out += alphabet[bytes[i] % alphabet.length];
-  }
-  return out;
-}
-
-function serializeRoom(room, includeHostToken = false) {
+function serializeRoom(room, req = null, forceHostToken = false) {
+  const claims = req ? optionalUserAuth(req) : null;
+  const isAuthHost = Boolean(claims?.sub && room.hostId && claims.sub === room.hostId);
   const payload = {
     success: true,
     roomCode: room.roomCode,
@@ -1305,21 +1196,24 @@ function serializeRoom(room, includeHostToken = false) {
     messages: (room.messages || []).slice(-80),
     isPlaying: room.isPlaying,
     positionMs: room.positionMs,
-    updatedAt: room.updatedAt
+    updatedAt: room.updatedAt,
+    serverTimeMs: Date.now()
   };
-  if (includeHostToken) {
+  if (forceHostToken || isAuthHost) {
     payload.hostToken = room.hostToken;
   }
   return payload;
 }
 
 function assertRoomControlAllowed(room, req) {
-  const hostToken = String(req.body?.hostToken || '').trim();
-  if (hostToken && timingSafeEqualToken(hostToken, room.hostToken)) {
+  if (isRoomHostToken(room, req.body?.hostToken)) {
+    return true;
+  }
+  const ident = resolveParticipantIdentity(req, '');
+  if (ident.authenticatedSub && room.hostId && ident.authenticatedSub === room.hostId) {
     return true;
   }
   if (room.allowAllControl) {
-    const ident = resolveParticipantIdentity(req, '');
     const inProfiles = ident.id && (room.memberProfiles || []).some((m) => m.id === ident.id);
     const inNames = ident.name && (room.members || []).includes(ident.name);
     if (inProfiles || inNames || room.members.length > 0) {
@@ -1329,9 +1223,19 @@ function assertRoomControlAllowed(room, req) {
   throw new HttpError('Hanya host atau anggota yang diizinkan yang dapat mengatur musik', 403);
 }
 
+function assertIsRoomHost(room, req, errorMessage = 'Hanya host yang dapat melakukan tindakan ini') {
+  if (isRoomHostToken(room, req.body?.hostToken)) return true;
+  const ident = resolveParticipantIdentity(req, '');
+  if (ident.authenticatedSub && room.hostId && ident.authenticatedSub === room.hostId) {
+    return true;
+  }
+  throw new HttpError(errorMessage, 403);
+}
+
 router.get('/listen-together/rooms', noStore, (req, res) => {
-  cleanupListenRooms();
-  const rooms = Array.from(listenRooms.values())
+  const roomsMap = cleanupListenRooms();
+  const ident = resolveParticipantIdentity(req, '');
+  const rooms = Array.from(roomsMap.values())
     .filter((room) => room.isPublic !== false)
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, 50)
@@ -1344,23 +1248,25 @@ router.get('/listen-together/rooms', noStore, (req, res) => {
       members: room.members.slice(0, 8),
       memberProfiles: (room.memberProfiles || []).slice(0, 8),
       track: room.track,
+      queueCount: Array.isArray(room.queue) ? room.queue.length : 0,
       isPlaying: Boolean(room.isPlaying),
       allowAllControl: Boolean(room.allowAllControl),
       allowRequests: room.allowRequests !== false,
       updatedAt: room.updatedAt
     }));
+  const onlineCount = touchOnlineClient(req.query.clientId || ident.id, ident.name ? ident : null);
   res.json({
     success: true,
     total: rooms.length,
-    onlineCount: getOnlineChatCount(req.query.clientId),
+    onlineCount,
     rooms
   });
 });
 
 router.post('/listen-together/host', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   let roomCode = generateRoomCode();
-  while (listenRooms.has(roomCode)) roomCode = generateRoomCode();
+  while (roomsMap.has(roomCode)) roomCode = generateRoomCode();
 
   const identity = resolveParticipantIdentity(req, 'Host');
   const hostName = sanitizeParticipantName(req.body?.hostName || identity.name, 'Host');
@@ -1396,17 +1302,19 @@ router.post('/listen-together/host', noStore, (req, res) => {
     positionMs: clampPositionMs(req.body?.positionMs),
     updatedAt: Date.now()
   };
-  listenRooms.set(roomCode, room);
-  res.json(serializeRoom(room, true));
+  appendRoomSystemMessage(room, `${hostName} membuka ruang Dengar Bersama`);
+  roomsMap.set(roomCode, room);
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, true));
 });
 
 router.post('/listen-together/join', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  if (!ROOM_CODE_RE.test(code) || !listenRooms.has(code)) {
+  if (!ROOM_CODE_RE.test(code) || !roomsMap.has(code)) {
     throw new HttpError('Ruang Dengar Bersama tidak ditemukan atau telah berakhir', 404);
   }
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   const identity = resolveParticipantIdentity(req, 'Guest');
   const memberName = sanitizeParticipantName(req.body?.memberName || identity.name, 'Guest');
   const memberId = identity.id || `guest:${memberName.toLowerCase()}`;
@@ -1416,46 +1324,52 @@ router.post('/listen-together/join', noStore, (req, res) => {
     throw new HttpError('Kamu telah dikeluarkan dari ruang ini oleh host', 403);
   }
 
-  if (!room.members.includes(memberName)) {
+  const wasNew = !room.members.includes(memberName);
+  if (wasNew) {
     room.members = [...room.members.slice(0, 24), memberName];
   }
   const profiles = Array.isArray(room.memberProfiles) ? room.memberProfiles : [];
   const idx = profiles.findIndex((p) => (memberId && p.id === memberId) || p.name === memberName);
+  const isHostMember = (memberId && room.hostId === memberId) || (idx >= 0 && Boolean(profiles[idx].isHost));
   const nextProfile = {
     id: memberId,
     name: memberName,
     username: memberUsername,
     picture: identity.picture || '',
-    isHost: idx >= 0 ? Boolean(profiles[idx].isHost) : false
+    isHost: isHostMember
   };
   if (idx >= 0) profiles[idx] = nextProfile;
   else if (profiles.length < 25) profiles.push(nextProfile);
   room.memberProfiles = profiles;
+  if (wasNew && !isHostMember) {
+    appendRoomSystemMessage(room, `${memberUsername ? '@' + memberUsername : memberName} bergabung ke ruang`);
+  }
   room.updatedAt = Date.now();
+  persistRoomsToDisk();
 
-  res.json(serializeRoom(room, false));
+  res.json(serializeRoom(room, req, false));
 });
 
 router.get('/listen-together/state', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = requireQuery(req.query.code || req.query.roomCode, 'code').toUpperCase();
   if (!ROOM_CODE_RE.test(code)) {
     throw new HttpError('Invalid Listen Together room code', 400);
   }
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) {
     throw new HttpError('Listen Together room not found or expired', 404);
   }
-  res.json(serializeRoom(room, false));
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/sync', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
   if (!ROOM_CODE_RE.test(code)) {
     throw new HttpError('Invalid Listen Together room code', 400);
   }
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) {
     throw new HttpError('Listen Together room not found or expired', 404);
   }
@@ -1470,18 +1384,17 @@ router.post('/listen-together/sync', noStore, (req, res) => {
     room.positionMs = clampPositionMs(req.body.positionMs);
   }
   room.updatedAt = Date.now();
-  res.json(serializeRoom(room, false));
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/settings', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const hostToken = String(req.body?.hostToken || '').trim();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Hanya host yang dapat mengubah pengaturan ruang', 403);
-  }
+  assertIsRoomHost(room, req, 'Hanya host yang dapat mengubah pengaturan ruang');
+
   if (req.body?.name !== undefined) {
     room.name = sanitizeParticipantName(req.body.name, room.name);
   }
@@ -1495,44 +1408,94 @@ router.post('/listen-together/settings', noStore, (req, res) => {
     room.allowRequests = Boolean(req.body.allowRequests);
   }
   room.updatedAt = Date.now();
-  res.json(serializeRoom(room, false));
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
+});
+
+router.post('/listen-together/transfer-host', noStore, (req, res) => {
+  const roomsMap = cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = roomsMap.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  assertIsRoomHost(room, req, 'Hanya host yang dapat memindahkan kepemilikan ruang');
+
+  const targetId = String(req.body?.memberId || '').trim();
+  const targetName = sanitizeParticipantName(req.body?.memberName, '');
+  const target = (room.memberProfiles || []).find(
+    (m) => !m.isHost && ((targetId && m.id === targetId) || (targetName && m.name === targetName))
+  );
+  if (!target) {
+    throw new HttpError('Anggota tujuan tidak ditemukan di ruang', 404);
+  }
+
+  room.hostId = target.id || room.hostId;
+  room.hostName = target.name || room.hostName;
+  room.hostUsername = target.username || '';
+  room.hostToken = randomBytes(24).toString('hex');
+  room.memberProfiles = (room.memberProfiles || []).map((m) => ({
+    ...m,
+    isHost: (target.id && m.id === target.id) || m.name === target.name
+  }));
+  appendRoomSystemMessage(room, `${target.username ? '@' + target.username : target.name} kini menjadi Host ruang`);
+  room.updatedAt = Date.now();
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/regenerate-code', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const oldCode = String(req.body?.roomCode || '').trim().toUpperCase();
-  const hostToken = String(req.body?.hostToken || '').trim();
-  const room = listenRooms.get(oldCode);
+  const room = roomsMap.get(oldCode);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Hanya host yang dapat mengganti kode ruang', 403);
-  }
+  assertIsRoomHost(room, req, 'Hanya host yang dapat mengganti kode ruang');
+
   let nextCode = generateRoomCode();
-  while (listenRooms.has(nextCode)) nextCode = generateRoomCode();
-  listenRooms.delete(oldCode);
+  while (roomsMap.has(nextCode)) nextCode = generateRoomCode();
+  roomsMap.delete(oldCode);
   room.roomCode = nextCode;
   room.updatedAt = Date.now();
-  listenRooms.set(nextCode, room);
-  res.json(serializeRoom(room, true));
+  appendRoomSystemMessage(room, `Kode ruang diperbarui ke ${nextCode}`);
+  roomsMap.set(nextCode, room);
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, true));
 });
 
 router.post('/listen-together/queue', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
   assertRoomControlAllowed(room, req);
 
   const action = String(req.body?.action || 'add').trim();
-  if (action === 'add') {
+  if (action === 'add' || action === 'play_next') {
     const t = sanitizeRoomTrack(req.body?.track);
     if (!t) throw new HttpError('Data lagu tidak valid', 400);
     if (!room.track) {
       room.track = t;
       room.isPlaying = true;
       room.positionMs = 0;
+    } else if (action === 'play_next') {
+      room.queue = [t, ...(room.queue || []).slice(0, 39)];
     } else {
       room.queue = [...(room.queue || []).slice(0, 39), t];
+    }
+  } else if (action === 'play_now') {
+    const idx = Number(req.body?.index);
+    const t = Number.isInteger(idx) && idx >= 0 && idx < (room.queue || []).length
+      ? room.queue.splice(idx, 1)[0]
+      : sanitizeRoomTrack(req.body?.track);
+    if (!t) throw new HttpError('Lagu tidak ditemukan', 400);
+    room.track = t;
+    room.isPlaying = true;
+    room.positionMs = 0;
+  } else if (action === 'move') {
+    const fromIdx = Number(req.body?.fromIndex);
+    const toIdx = Number(req.body?.toIndex);
+    const q = room.queue || [];
+    if (Number.isInteger(fromIdx) && Number.isInteger(toIdx) && fromIdx >= 0 && toIdx >= 0 && fromIdx < q.length && toIdx < q.length) {
+      const [moved] = q.splice(fromIdx, 1);
+      q.splice(toIdx, 0, moved);
     }
   } else if (action === 'remove') {
     const idx = Number(req.body?.index);
@@ -1549,13 +1512,14 @@ router.post('/listen-together/queue', noStore, (req, res) => {
     room.queue = [];
   }
   room.updatedAt = Date.now();
-  res.json(serializeRoom(room, false));
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/request', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
   const action = String(req.body?.action || 'submit').trim();
 
@@ -1574,14 +1538,13 @@ router.post('/listen-together/request', noStore, (req, res) => {
       createdAt: Date.now()
     };
     room.requests = [...(room.requests || []).slice(0, 29), entry];
+    appendRoomSystemMessage(room, `${identity.username ? '@' + identity.username : identity.name} meminta "${track.title}"`);
     room.updatedAt = Date.now();
-    return res.json(serializeRoom(room, false));
+    persistRoomsToDisk();
+    return res.json(serializeRoom(room, req, false));
   }
 
-  const hostToken = String(req.body?.hostToken || '').trim();
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Hanya host yang dapat mengelola permintaan lagu', 403);
-  }
+  assertIsRoomHost(room, req, 'Hanya host yang dapat mengelola permintaan lagu');
   const requestId = String(req.body?.requestId || '').trim();
   const reqIdx = (room.requests || []).findIndex((r) => r.id === requestId);
   if (reqIdx < 0) {
@@ -1596,20 +1559,20 @@ router.post('/listen-together/request', noStore, (req, res) => {
     } else {
       room.queue = [...(room.queue || []).slice(0, 39), reqItem.track];
     }
+    appendRoomSystemMessage(room, `Permintaan "${reqItem.track.title}" disetujui host`);
   }
   room.updatedAt = Date.now();
-  res.json(serializeRoom(room, false));
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/kick', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const hostToken = String(req.body?.hostToken || '').trim();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Hanya host yang dapat mengeluarkan anggota', 403);
-  }
+  assertIsRoomHost(room, req, 'Hanya host yang dapat mengeluarkan anggota');
+
   const targetId = String(req.body?.memberId || '').trim();
   const targetName = sanitizeParticipantName(req.body?.memberName, '');
   if (!targetId && !targetName) {
@@ -1629,13 +1592,14 @@ router.post('/listen-together/kick', noStore, (req, res) => {
     room.kickedIds = [...new Set([...(room.kickedIds || []), targetName.toLowerCase()])].slice(-100);
   }
   room.updatedAt = Date.now();
-  res.json(serializeRoom(room, false));
+  persistRoomsToDisk();
+  res.json(serializeRoom(room, req, false));
 });
 
 router.post('/listen-together/leave', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) return res.json({ success: true });
   const identity = resolveParticipantIdentity(req, '');
   const memberName = sanitizeParticipantName(req.body?.memberName || identity.name, '');
@@ -1644,29 +1608,44 @@ router.post('/listen-together/leave', noStore, (req, res) => {
   );
   room.members = (room.members || []).filter((n) => n === room.hostName || n !== memberName);
   room.updatedAt = Date.now();
+  persistRoomsToDisk();
   res.json({ success: true });
 });
 
 router.post('/listen-together/end', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const hostToken = String(req.body?.hostToken || '').trim();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) return res.json({ success: true });
-  if (!hostToken || !timingSafeEqualToken(hostToken, room.hostToken)) {
-    throw new HttpError('Hanya host yang dapat mengakhiri ruang', 403);
-  }
-  listenRooms.delete(code);
+  assertIsRoomHost(room, req, 'Hanya host yang dapat mengakhiri ruang');
+  roomsMap.delete(code);
+  persistRoomsToDisk();
   res.json({ success: true });
 });
 
 router.post('/listen-together/chat', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const code = String(req.body?.roomCode || '').trim().toUpperCase();
-  const room = listenRooms.get(code);
+  const room = roomsMap.get(code);
   if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+
+  const msgType = req.body?.type === 'track_share' ? 'track_share' : 'text';
+  const track = msgType === 'track_share' ? sanitizeRoomTrack(req.body?.track) : null;
   const text = sanitizeChatText(req.body?.text, 500);
-  if (!text) throw new HttpError('Pesan tidak boleh kosong', 400);
+  if (msgType === 'track_share' && !track) {
+    throw new HttpError('Data lagu yang dibagikan tidak valid', 400);
+  }
+  if (msgType === 'text' && !text) {
+    throw new HttpError('Pesan tidak boleh kosong', 400);
+  }
+
+  let replyTo = null;
+  if (req.body?.replyTo && typeof req.body.replyTo === 'object' && !Array.isArray(req.body.replyTo)) {
+    const rId = sanitizeChatText(req.body.replyTo.id, 64);
+    const rSender = sanitizeParticipantName(req.body.replyTo.senderName, '');
+    const rText = sanitizeChatText(req.body.replyTo.text, 140);
+    if (rId && rSender) replyTo = { id: rId, senderName: rSender, text: rText };
+  }
 
   const identity = resolveParticipantIdentity(req, 'Anggota');
   const msg = {
@@ -1675,28 +1654,63 @@ router.post('/listen-together/chat', noStore, (req, res) => {
     senderName: sanitizeParticipantName(req.body?.senderName || identity.name, 'Anggota'),
     senderUsername: identity.username || '',
     senderPicture: identity.picture || '',
-    text,
-    type: 'text',
+    text: text || (track ? `Membagikan ${track.title}` : ''),
+    type: msgType,
+    track,
+    replyTo,
+    reactions: {},
     createdAt: Date.now()
   };
-  room.messages = [...(room.messages || []).slice(-119), msg];
+  room.messages = [...(room.messages || []).slice(-(MAX_ROOM_MESSAGES - 1)), msg];
   room.updatedAt = Date.now();
+  persistRoomsToDisk();
+  res.json({ success: true, message: msg, messages: room.messages.slice(-80) });
+});
+
+router.post('/listen-together/chat/react', noStore, (req, res) => {
+  const roomsMap = cleanupListenRooms();
+  const code = String(req.body?.roomCode || '').trim().toUpperCase();
+  const room = roomsMap.get(code);
+  if (!room) throw new HttpError('Ruang tidak ditemukan', 404);
+  const emoji = String(req.body?.emoji || '').trim();
+  if (!ALLOWED_REACTIONS.includes(emoji)) {
+    throw new HttpError('Reaksi tidak didukung', 400);
+  }
+  const messageId = sanitizeChatText(req.body?.messageId, 64);
+  const identity = resolveParticipantIdentity(req, 'Anggota');
+  const reactorId = identity.id || identity.name;
+  const msg = (room.messages || []).find((m) => m.id === messageId);
+  if (!msg) throw new HttpError('Pesan ruang tidak ditemukan', 404);
+  if (!msg.reactions || typeof msg.reactions !== 'object') msg.reactions = {};
+  const set = new Set(Array.isArray(msg.reactions[emoji]) ? msg.reactions[emoji] : []);
+  if (set.has(reactorId)) set.delete(reactorId);
+  else set.add(reactorId);
+  if (set.size === 0) delete msg.reactions[emoji];
+  else msg.reactions[emoji] = [...set].slice(0, 60);
+  room.updatedAt = Date.now();
+  persistRoomsToDisk();
   res.json({ success: true, message: msg, messages: room.messages.slice(-80) });
 });
 
 router.get('/listen-together/global-chat', noStore, (req, res) => {
-  cleanupListenRooms();
-  const messages = loadGlobalChat();
-  const onlineCount = getOnlineChatCount(req.query.clientId);
+  const roomsMap = cleanupListenRooms();
+  const ident = resolveParticipantIdentity(req, '');
+  const snap = getGlobalChatSnapshot();
+  const onlineCount = touchOnlineClient(req.query.clientId || ident.id, ident.name ? ident : null);
+  const summary = getOnlineClientSummary();
   res.json({
     success: true,
     onlineCount,
-    messages: messages.slice(-100)
+    sampleHandles: summary.sampleHandles,
+    activeRoomsCount: Array.from(roomsMap.values()).filter((r) => r.isPublic !== false).length,
+    pinnedNote: snap.pinnedNote,
+    allowedReactions: ALLOWED_REACTIONS,
+    messages: snap.messages
   });
 });
 
 router.post('/listen-together/global-chat', noStore, (req, res) => {
-  cleanupListenRooms();
+  const roomsMap = cleanupListenRooms();
   const claims = requireUserAuth(req);
   const user = getUserById(claims.sub) || {
     id: claims.sub,
@@ -1709,13 +1723,15 @@ router.post('/listen-together/global-chat', noStore, (req, res) => {
     throw new HttpError('Pilih username terlebih dahulu sebelum mengirim pesan', 400);
   }
 
-  const msgType = req.body?.type === 'room_invite' ? 'room_invite' : 'text';
+  const rawType = String(req.body?.type || 'text').trim();
+  const msgType = ['room_invite', 'track_share', 'text'].includes(rawType) ? rawType : 'text';
   const text = sanitizeChatText(req.body?.text, 600);
   let roomInvite = null;
+  let trackShare = null;
 
   if (msgType === 'room_invite') {
     const roomCode = String(req.body?.roomInvite?.roomCode || req.body?.roomCode || '').trim().toUpperCase();
-    const room = listenRooms.get(roomCode);
+    const room = roomsMap.get(roomCode);
     if (!room) {
       throw new HttpError('Ruang Dengar Bersama sudah berakhir', 404);
     }
@@ -1728,6 +1744,11 @@ router.post('/listen-together/global-chat', noStore, (req, res) => {
       trackThumb: room.track?.thumbnailUrl || (room.track?.thumbnails?.[0]?.url || ''),
       memberCount: Array.isArray(room.members) ? room.members.length : 1
     };
+  } else if (msgType === 'track_share') {
+    trackShare = sanitizeRoomTrack(req.body?.track);
+    if (!trackShare) {
+      throw new HttpError('Data lagu yang dibagikan tidak valid', 400);
+    }
   } else if (!text) {
     throw new HttpError('Pesan tidak boleh kosong', 400);
   }
@@ -1742,25 +1763,56 @@ router.post('/listen-together/global-chat', noStore, (req, res) => {
     }
   }
 
-  const msg = {
+  const msg = appendGlobalChatMessage({
     id: `gmsg_${randomBytes(6).toString('hex')}`,
     senderId: user.id,
     senderName: user.name || 'Archys Listener',
     senderUsername: username,
     senderPicture: user.picture || '',
     type: msgType,
-    text: text || (roomInvite ? roomInvite.roomName : ''),
+    text: text || (roomInvite ? roomInvite.roomName : (trackShare ? trackShare.title : '')),
     replyTo,
     roomInvite,
+    track: trackShare,
+    reactions: {},
     createdAt: Date.now()
-  };
+  });
 
-  const next = persistGlobalChat([...loadGlobalChat(), msg]);
+  const onlineCount = touchOnlineClient(req.body?.clientId || user.id, { name: user.name, username });
+  const snap = getGlobalChatSnapshot();
   res.json({
     success: true,
-    onlineCount: getOnlineChatCount(req.body?.clientId || user.id),
+    onlineCount,
+    pinnedNote: snap.pinnedNote,
     message: msg,
-    messages: next.slice(-100)
+    messages: snap.messages
+  });
+});
+
+router.post('/listen-together/global-chat/react', noStore, (req, res) => {
+  const claims = requireUserAuth(req);
+  const messageId = sanitizeChatText(req.body?.messageId, 64);
+  const emoji = String(req.body?.emoji || '').trim();
+  const updated = toggleGlobalChatReaction({
+    messageId,
+    emoji,
+    userId: claims.sub
+  });
+  const snap = getGlobalChatSnapshot();
+  res.json({
+    success: true,
+    message: updated,
+    messages: snap.messages
+  });
+});
+
+router.delete('/listen-together/global-chat/:id', noStore, (req, res) => {
+  const claims = requireUserAuth(req);
+  deleteGlobalChatMessageById(req.params.id, { requesterId: claims.sub, isAdmin: false });
+  const snap = getGlobalChatSnapshot();
+  res.json({
+    success: true,
+    messages: snap.messages
   });
 });
 
@@ -1768,11 +1820,14 @@ router.post('/listen-together/global-chat/report', noStore, (req, res) => {
   const claims = optionalUserAuth(req);
   const messageId = sanitizeChatText(req.body?.messageId, 64);
   if (!messageId) throw new HttpError('messageId required', 400);
+  const snap = getGlobalChatSnapshot();
+  const target = snap.messages.find((m) => m.id === messageId);
   appendChatReport({
     id: `rep_${randomBytes(5).toString('hex')}`,
     messageId,
     reason: sanitizeChatText(req.body?.reason || 'Dilaporkan pengguna', 200),
     reportedBy: claims?.sub || 'anonymous',
+    messagePreview: target ? `${target.senderName}: ${target.text || target.track?.title || ''}` : '',
     createdAt: new Date().toISOString()
   });
   res.json({ success: true });

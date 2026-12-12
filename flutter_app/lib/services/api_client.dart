@@ -805,12 +805,36 @@ class MusicApiClient {
     return ListenTogetherRoom.fromJson(data);
   }
 
+  Future<ListenTogetherRoom> transferListenTogetherHost({
+    required String roomCode,
+    required String hostToken,
+    String? memberId,
+    String? memberName,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/transfer-host',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'hostToken': hostToken,
+        if (memberId != null && memberId.isNotEmpty) 'memberId': memberId,
+        if (memberName != null && memberName.isNotEmpty)
+          'memberName': memberName,
+      },
+      headers: _userHeaders(token),
+    );
+    return ListenTogetherRoom.fromJson(data);
+  }
+
   Future<ListenTogetherRoom> manageListenTogetherQueue({
     required String roomCode,
     String hostToken = '',
     required String action,
     MusicItem? track,
     int? index,
+    int? fromIndex,
+    int? toIndex,
     String? token,
   }) async {
     final data = await _sendJson(
@@ -822,6 +846,8 @@ class MusicApiClient {
         'action': action,
         if (track != null) 'track': track.toJson(),
         if (index != null) 'index': index,
+        if (fromIndex != null) 'fromIndex': fromIndex,
+        if (toIndex != null) 'toIndex': toIndex,
       },
       headers: _userHeaders(token),
     );
@@ -907,7 +933,10 @@ class MusicApiClient {
 
   Future<List<ListenTogetherChatMessage>> sendRoomChatMessage({
     required String roomCode,
-    required String text,
+    String type = 'text',
+    String? text,
+    MusicItem? track,
+    GlobalChatReply? replyTo,
     String? senderName,
     String? token,
   }) async {
@@ -916,7 +945,10 @@ class MusicApiClient {
       '/api/listen-together/chat',
       body: {
         'roomCode': roomCode.trim().toUpperCase(),
-        'text': text.trim(),
+        'type': type,
+        if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
+        if (track != null) 'track': track.toJson(),
+        if (replyTo != null) 'replyTo': replyTo.toJson(),
         if (senderName != null) 'senderName': senderName,
       },
       headers: _userHeaders(token),
@@ -935,7 +967,44 @@ class MusicApiClient {
     return list;
   }
 
-  Future<({int onlineCount, List<GlobalChatMessage> messages})> getGlobalChat({
+  Future<List<ListenTogetherChatMessage>> toggleRoomChatReaction({
+    required String roomCode,
+    required String messageId,
+    required String emoji,
+    String? token,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/chat/react',
+      body: {
+        'roomCode': roomCode.trim().toUpperCase(),
+        'messageId': messageId,
+        'emoji': emoji,
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final list = <ListenTogetherChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          list.add(
+            ListenTogetherChatMessage.fromJson(Map<String, dynamic>.from(m)),
+          );
+        }
+      }
+    }
+    return list;
+  }
+
+  Future<({
+    int onlineCount,
+    int activeRoomsCount,
+    List<String> sampleHandles,
+    GlobalChatPinnedNote? pinnedNote,
+    List<String> allowedReactions,
+    List<GlobalChatMessage> messages,
+  })> getGlobalChat({
     String? clientId,
     String? token,
   }) async {
@@ -956,19 +1025,39 @@ class MusicApiClient {
         }
       }
     }
+    final rawHandles = data['sampleHandles'];
+    final handles = rawHandles is List
+        ? rawHandles.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : const <String>[];
+    final rawAllowed = data['allowedReactions'];
+    final allowed = rawAllowed is List
+        ? rawAllowed.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : const ['❤️', '🔥', '🎵', '👏', '😂', '✨'];
+    final rawPin = data['pinnedNote'];
+    final pin = rawPin is Map && (rawPin['text'] ?? '').toString().trim().isNotEmpty
+        ? GlobalChatPinnedNote.fromJson(Map<String, dynamic>.from(rawPin))
+        : null;
     return (
       onlineCount: (data['onlineCount'] as num?)?.toInt() ?? 0,
+      activeRoomsCount: (data['activeRoomsCount'] as num?)?.toInt() ?? 0,
+      sampleHandles: handles,
+      pinnedNote: pin,
+      allowedReactions: allowed,
       messages: msgs,
     );
   }
 
-  Future<({int onlineCount, List<GlobalChatMessage> messages})>
-      sendGlobalChatMessage({
+  Future<({
+    int onlineCount,
+    GlobalChatPinnedNote? pinnedNote,
+    List<GlobalChatMessage> messages,
+  })> sendGlobalChatMessage({
     required String token,
     String type = 'text',
     String? text,
     String? roomCode,
     GlobalChatRoomInvite? roomInvite,
+    MusicItem? track,
     GlobalChatReply? replyTo,
     String? clientId,
   }) async {
@@ -981,6 +1070,7 @@ class MusicApiClient {
         if (roomCode != null && roomCode.trim().isNotEmpty)
           'roomCode': roomCode.trim().toUpperCase(),
         if (roomInvite != null) 'roomInvite': roomInvite.toJson(),
+        if (track != null) 'track': track.toJson(),
         if (replyTo != null) 'replyTo': replyTo.toJson(),
         if (clientId != null && clientId.trim().isNotEmpty)
           'clientId': clientId.trim(),
@@ -996,10 +1086,62 @@ class MusicApiClient {
         }
       }
     }
+    final rawPin = data['pinnedNote'];
+    final pin = rawPin is Map && (rawPin['text'] ?? '').toString().trim().isNotEmpty
+        ? GlobalChatPinnedNote.fromJson(Map<String, dynamic>.from(rawPin))
+        : null;
     return (
       onlineCount: (data['onlineCount'] as num?)?.toInt() ?? 0,
+      pinnedNote: pin,
       messages: msgs,
     );
+  }
+
+  Future<List<GlobalChatMessage>> toggleGlobalChatReaction({
+    required String token,
+    required String messageId,
+    required String emoji,
+  }) async {
+    final data = await _sendJson(
+      'POST',
+      '/api/listen-together/global-chat/react',
+      body: {
+        'messageId': messageId,
+        'emoji': emoji,
+      },
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final msgs = <GlobalChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          msgs.add(GlobalChatMessage.fromJson(Map<String, dynamic>.from(m)));
+        }
+      }
+    }
+    return msgs;
+  }
+
+  Future<List<GlobalChatMessage>> deleteGlobalChatMessage({
+    required String token,
+    required String messageId,
+  }) async {
+    final data = await _sendJson(
+      'DELETE',
+      '/api/listen-together/global-chat/${Uri.encodeComponent(messageId)}',
+      headers: _userHeaders(token),
+    );
+    final raw = data['messages'];
+    final msgs = <GlobalChatMessage>[];
+    if (raw is List) {
+      for (final m in raw) {
+        if (m is Map) {
+          msgs.add(GlobalChatMessage.fromJson(Map<String, dynamic>.from(m)));
+        }
+      }
+    }
+    return msgs;
   }
 
   Future<void> reportGlobalChatMessage({

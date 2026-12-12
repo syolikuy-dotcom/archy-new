@@ -93,11 +93,7 @@ export function apiKeyAuth(req, res, next) {
     || req.path === '/admin/routes'
     || req.path === '/admin/overview'
     || req.path === '/admin/overview/'
-    || req.path === '/admin/app-update'
-    || req.path === '/admin/app-update/'
-    || req.path === '/admin/notifications'
-    || req.path === '/admin/notifications/'
-    || req.path.startsWith('/admin/notifications/')
+    || req.path.startsWith('/admin/')
     || req.path === '/notifications'
     || req.path === '/notifications/'
     || req.path === '/notifications/stream'
@@ -173,7 +169,7 @@ function inspectUntrustedPayload(value, state = { count: 0 }, depth = 0) {
     }
     return null;
   }
-  const keys = Object.keys(value);
+  const keys = Object.getOwnPropertyNames(value);
   for (const key of keys) {
     state.count += 1;
     if (state.count > 4000) return 'payload complexity limit exceeded';

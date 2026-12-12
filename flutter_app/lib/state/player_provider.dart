@@ -14,6 +14,7 @@ import '../core/theme/app_theme.dart';
 import '../models/music_models.dart';
 import '../services/api_client.dart';
 import '../services/device_permissions_service.dart';
+import '../services/innertube_service.dart';
 import '../services/integrations_service.dart';
 import 'library_provider.dart';
 import 'settings_provider.dart';

@@ -3,50 +3,70 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Archys — Admin Monitoring & Update Console</title>
-<meta name="description" content="Admin dashboard for monitoring Archys server health, registered users, Listen Together sessions, and APK release notifications.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%2308090C'/%3E%3Cpath d='M9.5 22.5 A8.5 8.5 0 1 1 26.5 22.5' fill='none' stroke='%23FFFFFF' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='13.2' y='19.5' width='2.2' height='4.5' rx='1.1' fill='%23FFFFFF'/%3E%3Crect x='16.9' y='15.0' width='2.2' height='9.0' rx='1.1' fill='%2394A3B8'/%3E%3Crect x='20.6' y='18.0' width='2.2' height='6.0' rx='1.1' fill='%23FFFFFF'/%3E%3C/svg%3E">
+<title>Archys — Admin Command Center</title>
+<meta name="description" content="Admin dashboard for monitoring Archys server health, database stores, users, Listen Together sessions, community chat, and APK release notifications.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230A0E11'/%3E%3Cpath d='M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z' fill='%232EE89B'/%3E%3Crect x='21.25' y='10.75' width='2.8' height='11.5' rx='1.4' fill='white'/%3E%3Crect x='25.95' y='13.75' width='2.8' height='8.5' rx='1.4' fill='white'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #07090d;
-    --bg-elevated: rgba(17, 21, 29, 0.88);
-    --surface: rgba(22, 27, 37, 0.78);
-    --surface-2: rgba(31, 38, 52, 0.72);
+    --bg: #070a0d;
+    --surface: rgba(255, 255, 255, 0.055);
+    --surface-2: rgba(255, 255, 255, 0.09);
+    --surface-elevated: rgba(14, 21, 27, 0.78);
+    --surface-card: linear-gradient(155deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
     --border: rgba(255, 255, 255, 0.085);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --fg: #f8fafc;
-    --fg-soft: #b8c2d1;
-    --fg-muted: #7b8699;
-    --accent: #3b82f6;
-    --accent-bright: #60a5fa;
-    --accent-soft: rgba(59, 130, 246, 0.16);
-    --green: #22c55e;
-    --green-soft: rgba(34, 197, 94, 0.15);
+    --border-strong: rgba(255, 255, 255, 0.15);
+    --accent: #12d88a;
+    --accent-hi: #34f5a4;
+    --accent-soft: rgba(18, 216, 138, 0.14);
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
     --amber: #f59e0b;
-    --amber-soft: rgba(245, 158, 11, 0.16);
-    --danger: #ef4444;
-    --danger-soft: rgba(239, 68, 68, 0.15);
-    --radius: 18px;
-    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --danger: #f43f5e;
+    --danger-soft: rgba(244, 63, 94, 0.14);
+    --fg: #f4f7f9;
+    --fg-secondary: #a8b6c4;
+    --fg-muted: #6c7a88;
+    --sans: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --radius: 16px;
   }
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    min-height: 100%;
-    background:
-      radial-gradient(ellipse 75% 45% at 15% -10%, rgba(59, 130, 246, 0.14), transparent 65%),
-      radial-gradient(ellipse 65% 40% at 90% 5%, rgba(148, 163, 184, 0.08), transparent 65%),
-      var(--bg);
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg);
     color: var(--fg);
-    font-family: var(--font-sans);
-    font-size: 14.5px;
-    line-height: 1.5;
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
     overflow-x: hidden;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 68% 48% at 14% -6%, rgba(18, 216, 138, 0.16), transparent 65%),
+      radial-gradient(ellipse 56% 42% at 88% 8%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(ellipse 55% 45% at 50% 105%, rgba(18, 216, 138, 0.08), transparent 70%),
+      radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
   }
 
   button, input, textarea, select {
@@ -54,13 +74,13 @@
     color: inherit;
   }
 
-  .hidden { display: none !important; }
-
-  .wrap {
-    max-width: 1360px;
-    margin: 0 auto;
-    padding: 20px 18px 56px;
+  a {
+    color: inherit;
+    text-decoration: none;
   }
+
+  .hidden { display: none !important; }
+  .mono { font-family: var(--mono); }
 
   /* Login Gate */
   .gate-shell {
@@ -74,9 +94,11 @@
   .gate-card {
     width: 100%;
     max-width: 440px;
-    background: var(--bg-elevated);
+    background: var(--surface-elevated);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
     border: 1px solid var(--border-strong);
-    border-radius: 26px;
+    border-radius: 24px;
     padding: 30px 26px;
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
   }
@@ -84,47 +106,52 @@
   .brand-row {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin-bottom: 20px;
+    gap: 13px;
+    margin-bottom: 18px;
   }
 
-  .brand-badge {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #08090c, #000000);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #121a1e 0%, #0a0e11 100%);
+    border: 1px solid rgba(52, 245, 164, 0.25);
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    box-shadow: 0 8px 20px rgba(18, 216, 138, 0.14);
   }
 
   .brand-title {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    background: linear-gradient(135deg, #ffffff 30%, #b8f7dc 80%, #8ae2ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
 
   .brand-sub {
-    font-size: 12.5px;
+    font-size: 12px;
     color: var(--fg-muted);
-    font-family: var(--font-mono);
+    font-family: var(--mono);
   }
 
   .gate-desc {
-    color: var(--fg-soft);
+    color: var(--fg-secondary);
     font-size: 13.5px;
     margin-bottom: 18px;
   }
 
+  /* Notices */
   .notice {
-    border-radius: 14px;
-    padding: 12px 14px;
+    border-radius: 13px;
+    padding: 11px 14px;
     font-size: 13px;
     margin-bottom: 16px;
     border: 1px solid var(--border);
-    background: var(--surface-2);
-    color: var(--fg-soft);
+    background: var(--surface);
+    color: var(--fg-secondary);
   }
 
   .notice.warn {
@@ -134,14 +161,14 @@
   }
 
   .notice.error {
-    border-color: rgba(239, 68, 68, 0.35);
+    border-color: rgba(244, 63, 94, 0.38);
     background: var(--danger-soft);
-    color: #fecaca;
+    color: #fecdd3;
   }
 
   .notice.ok {
-    border-color: rgba(34, 197, 94, 0.35);
-    background: var(--green-soft);
+    border-color: rgba(52, 245, 164, 0.38);
+    background: var(--accent-soft);
     color: #bbf7d0;
   }
 
@@ -154,9 +181,10 @@
   }
 
   .field label {
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: var(--fg-soft);
+    color: var(--fg-secondary);
+    letter-spacing: 0.01em;
   }
 
   .input-row {
@@ -167,18 +195,23 @@
 
   .input, .textarea, .select {
     width: 100%;
-    background: rgba(9, 12, 18, 0.86);
+    background: rgba(7, 10, 14, 0.72);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 10px 13px;
     color: var(--fg);
+    font-size: 13.5px;
     transition: border-color 0.16s ease, background 0.16s ease;
+  }
+
+  .input::placeholder, .textarea::placeholder {
+    color: var(--fg-muted);
   }
 
   .input:focus, .textarea:focus, .select:focus {
     outline: none;
-    border-color: var(--accent-bright);
-    background: rgba(12, 16, 24, 0.96);
+    border-color: rgba(52, 245, 164, 0.52);
+    background: rgba(11, 16, 22, 0.92);
   }
 
   .textarea {
@@ -186,7 +219,7 @@
     resize: vertical;
   }
 
-  .input-with-btn { padding-right: 72px; }
+  .input-with-btn { padding-right: 76px; }
 
   .eye-btn {
     position: absolute;
@@ -195,8 +228,9 @@
     border-radius: 8px;
     background: var(--surface-2);
     border: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--fg-soft);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fg-secondary);
     cursor: pointer;
   }
 
@@ -204,21 +238,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    padding: 10px 16px;
+    gap: 7px;
+    padding: 9px 15px;
     border-radius: 12px;
     border: 1px solid var(--border);
-    background: var(--surface-2);
+    background: var(--surface);
     color: var(--fg);
-    font-weight: 700;
-    font-size: 13.5px;
+    font-weight: 600;
+    font-size: 13px;
     cursor: pointer;
     transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
     white-space: nowrap;
   }
 
   .btn:hover:not(:disabled) {
-    background: rgba(45, 55, 72, 0.85);
+    background: var(--surface-2);
     border-color: var(--border-strong);
   }
 
@@ -226,41 +260,63 @@
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .btn-primary {
-    background: #f8fafc;
-    color: #090b10;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hi) 100%);
+    color: #05130d;
     border-color: transparent;
+    font-weight: 700;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: #ffffff;
+    background: linear-gradient(135deg, var(--accent-hi) 0%, #6ef9be 100%);
+  }
+
+  .btn-cyan {
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.34);
+    color: #bae6fd;
   }
 
   .btn-danger {
     background: var(--danger-soft);
-    border-color: rgba(239, 68, 68, 0.35);
-    color: #fecaca;
+    border-color: rgba(244, 63, 94, 0.35);
+    color: #fecdd3;
   }
 
-  .btn-full { width: 100%; height: 46px; }
+  .btn-sm {
+    padding: 5px 10px;
+    border-radius: 9px;
+    font-size: 11.5px;
+  }
 
-  /* Header Bar */
+  .btn-full { width: 100%; height: 44px; }
+
+  /* Sticky Topbar matching docs.js */
   .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(9, 14, 19, 0.8);
+    backdrop-filter: blur(14px) saturate(145%);
+    -webkit-backdrop-filter: blur(14px) saturate(145%);
+    border-bottom: 1px solid var(--border);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+
+  .topbar-inner {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 11px 22px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    padding: 16px 20px;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border);
-    border-radius: 22px;
-    margin-bottom: 18px;
+    flex-wrap: wrap;
   }
 
   .topbar-left {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     min-width: 0;
   }
 
@@ -268,58 +324,171 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
   }
 
   .pill-badge {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 6px 12px;
+    padding: 5px 11px;
     border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--fg-soft);
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(18, 25, 32, 0.76);
+    border: 1px solid var(--border-strong);
+    color: var(--fg-secondary);
+    white-space: nowrap;
   }
 
   .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--green);
-    box-shadow: 0 0 0 4px var(--green-soft);
+    background: var(--accent-hi);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  /* Command Center Shell (Left Rail + Main Workspace) */
+  .shell {
+    display: grid;
+    grid-template-columns: 248px 1fr;
+    max-width: 1380px;
+    width: 100%;
+    margin: 0 auto;
+    min-height: calc(100vh - 63px);
+  }
+
+  .rail {
+    border-right: 1px solid var(--border);
+    background: rgba(10, 15, 20, 0.65);
+    padding: 20px 14px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: sticky;
+    top: 63px;
+    height: calc(100vh - 63px);
+    overflow-y: auto;
+  }
+
+  .rail-group {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-muted);
+    padding: 12px 10px 6px;
+  }
+
+  .nav-tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .nav-tab:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--fg);
+  }
+
+  .nav-tab.active {
+    background: var(--accent-soft);
+    border-color: rgba(52, 245, 164, 0.34);
+    color: var(--accent-hi);
+  }
+
+  .nav-count {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--fg-secondary);
+  }
+
+  .nav-tab.active .nav-count {
+    background: rgba(52, 245, 164, 0.22);
+    color: #d1fae5;
+  }
+
+  .rail-footer {
+    margin-top: auto;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .workspace {
+    padding: 24px 26px 56px;
+    min-width: 0;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-head h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    background: linear-gradient(135deg, #ffffff 30%, #b8f7dc 80%, #8ae2ff 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .section-head p {
+    font-size: 13px;
+    color: var(--fg-secondary);
+    margin-top: 3px;
   }
 
   /* KPI Grid */
   .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 18px;
   }
 
-  @media (max-width: 1180px) {
-    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
-  @media (max-width: 640px) {
-    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-
   .kpi-card {
-    background: var(--surface);
+    background: var(--surface-card);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 15px 16px;
+    padding: 16px 17px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
     min-width: 0;
   }
 
   .kpi-label {
-    font-size: 12px;
+    font-size: 11.5px;
     color: var(--fg-muted);
     font-weight: 600;
     margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-family: var(--mono);
   }
 
   .kpi-value {
@@ -333,36 +502,36 @@
   }
 
   .kpi-sub {
-    margin-top: 4px;
+    margin-top: 5px;
     font-size: 11.5px;
-    color: var(--fg-muted);
-    font-family: var(--font-mono);
+    color: var(--fg-secondary);
+    font-family: var(--mono);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* Main Layout Columns */
+  /* Panels */
   .two-col {
     display: grid;
-    grid-template-columns: 1.35fr 0.95fr;
+    grid-template-columns: 1.25fr 0.95fr;
     gap: 16px;
     margin-bottom: 18px;
   }
 
-  @media (max-width: 980px) {
-    .two-col { grid-template-columns: 1fr; }
-  }
-
   .panel {
-    background: var(--surface);
+    background: var(--surface-card);
     border: 1px solid var(--border);
-    border-radius: 22px;
+    border-radius: 18px;
     padding: 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
     min-width: 0;
+    margin-bottom: 18px;
   }
 
-  .panel + .panel-gap { margin-top: 18px; }
+  .two-col .panel {
+    margin-bottom: 0;
+  }
 
   .panel-head {
     display: flex;
@@ -374,14 +543,15 @@
   }
 
   .panel-title {
-    font-size: 16.5px;
-    font-weight: 800;
-    letter-spacing: -0.01em;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
   }
 
   .panel-sub {
     font-size: 12.5px;
     color: var(--fg-muted);
+    margin-top: 2px;
   }
 
   .form-grid {
@@ -390,25 +560,21 @@
     gap: 12px;
   }
 
-  @media (max-width: 600px) {
-    .form-grid { grid-template-columns: 1fr; }
-  }
-
   .switch-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     padding: 11px 14px;
-    border-radius: 13px;
-    background: rgba(11, 14, 21, 0.72);
+    border-radius: 12px;
+    background: rgba(7, 10, 14, 0.55);
     border: 1px solid var(--border);
     margin-bottom: 12px;
     cursor: pointer;
   }
 
   .switch-row span {
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 600;
   }
 
@@ -435,72 +601,72 @@
 
   /* Preview Card */
   .phone-preview {
-    background: #0b0e14;
+    background: rgba(5, 8, 11, 0.85);
     border: 1px solid var(--border-strong);
-    border-radius: 22px;
+    border-radius: 20px;
     padding: 18px;
     margin-bottom: 16px;
   }
 
   .preview-banner {
-    border-radius: 14px;
+    border-radius: 13px;
     padding: 11px 13px;
-    background: var(--accent-soft);
-    border: 1px solid rgba(59, 130, 246, 0.35);
+    background: var(--cyan-soft);
+    border: 1px solid rgba(56, 189, 248, 0.35);
     margin-bottom: 14px;
   }
 
   .preview-banner-title {
     font-size: 12.5px;
-    font-weight: 800;
-    color: #dbeafe;
+    font-weight: 700;
+    color: #e0f2fe;
   }
 
   .preview-banner-msg {
     font-size: 12px;
-    color: #bfdbfe;
+    color: #bae6fd;
     margin-top: 2px;
     word-break: break-word;
   }
 
   .preview-modal {
-    border-radius: 18px;
-    background: rgba(25, 31, 44, 0.9);
+    border-radius: 16px;
+    background: rgba(14, 21, 27, 0.88);
     border: 1px solid var(--border);
     padding: 16px;
   }
 
   .preview-ver {
     display: inline-block;
-    font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-family: var(--mono);
+    font-size: 11px;
     padding: 3px 9px;
     border-radius: 999px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--fg-soft);
+    background: var(--accent-soft);
+    border: 1px solid rgba(52, 245, 164, 0.28);
+    color: var(--accent-hi);
     margin-bottom: 8px;
   }
 
   .preview-title {
-    font-size: 16px;
-    font-weight: 800;
+    font-size: 15.5px;
+    font-weight: 700;
     margin-bottom: 6px;
     word-break: break-word;
   }
 
   .preview-body {
     font-size: 13px;
-    color: var(--fg-soft);
+    color: var(--fg-secondary);
     white-space: pre-wrap;
     word-break: break-word;
     margin-bottom: 12px;
   }
 
   .preview-url {
-    font-family: var(--font-mono);
+    font-family: var(--mono);
     font-size: 11.5px;
-    color: var(--accent-bright);
+    color: var(--cyan);
     word-break: break-all;
     margin-bottom: 12px;
   }
@@ -519,10 +685,11 @@
     gap: 6px;
     padding: 6px 11px;
     border-radius: 10px;
-    background: rgba(11, 14, 21, 0.8);
+    background: rgba(7, 10, 14, 0.72);
     border: 1px solid var(--border);
-    font-size: 12.5px;
-    font-family: var(--font-mono);
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--fg-secondary);
   }
 
   /* Tables */
@@ -530,72 +697,119 @@
     width: 100%;
     overflow-x: auto;
     border: 1px solid var(--border);
-    border-radius: 14px;
-    background: rgba(10, 13, 19, 0.72);
+    border-radius: 13px;
+    background: rgba(7, 10, 14, 0.72);
   }
 
   table {
     width: 100%;
     border-collapse: collapse;
-    min-width: 640px;
+    min-width: 600px;
   }
 
   th, td {
     text-align: left;
-    padding: 11px 14px;
+    padding: 10px 13px;
     border-bottom: 1px solid var(--border);
-    font-size: 13px;
+    font-size: 12.5px;
     vertical-align: middle;
   }
 
   th {
-    font-size: 11.5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     color: var(--fg-muted);
-    font-weight: 700;
-    background: rgba(20, 25, 36, 0.65);
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.03);
   }
 
   tr:last-child td { border-bottom: none; }
-
-  .mono { font-family: var(--font-mono); }
 
   .tag {
     display: inline-flex;
     align-items: center;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 11.5px;
+    font-size: 11px;
     font-weight: 700;
-    background: var(--surface-2);
+    background: var(--surface);
     border: 1px solid var(--border);
+    color: var(--fg-secondary);
   }
 
   .tag.live {
-    background: var(--green-soft);
-    border-color: rgba(34, 197, 94, 0.35);
-    color: #86efac;
+    background: var(--accent-soft);
+    border-color: rgba(52, 245, 164, 0.34);
+    color: var(--accent-hi);
+  }
+
+  .tag.cyan {
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.34);
+    color: #bae6fd;
+  }
+
+  .tag.warn {
+    background: var(--amber-soft);
+    border-color: rgba(245, 158, 11, 0.34);
+    color: #fde68a;
   }
 
   .empty-state {
     padding: 26px 16px;
     text-align: center;
     color: var(--fg-muted);
-    font-size: 13.5px;
+    font-size: 13px;
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  @media (max-width: 1020px) {
+    .shell {
+      grid-template-columns: 1fr;
+    }
+    .rail {
+      position: static;
+      height: auto;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+      flex-direction: row;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+    }
+    .rail-group, .rail-footer { display: none; }
+    .nav-tab { width: auto; padding: 8px 12px; }
+    .two-col { grid-template-columns: 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .workspace { padding: 18px 14px 48px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
   }
 </style>
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"></div>
+
   <section id="gateView" class="gate-shell">
     <div class="gate-card">
       <div class="brand-row">
-        <div class="brand-badge" aria-hidden="true">
-          <svg width="28" height="28" viewBox="0 0 36 36" fill="none">
-            <path d="M9.5 22.5 A8.5 8.5 0 1 1 26.5 22.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
-            <rect x="13.2" y="19.5" width="2.2" height="4.5" rx="1.1" fill="#FFFFFF"/>
-            <rect x="16.9" y="15.0" width="2.2" height="9.0" rx="1.1" fill="#94A3B8"/>
-            <rect x="20.6" y="18.0" width="2.2" height="6.0" rx="1.1" fill="#FFFFFF"/>
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 36 36" fill="none">
+            <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="#2EE89B"/>
+            <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
+            <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
           </svg>
         </div>
         <div>
@@ -604,10 +818,10 @@
         </div>
       </div>
       <p class="gate-desc">
-        Masuk dengan Admin Passcode server untuk memantau server, pengguna, ruang Dengar Bersama, dan mengirim pembaruan APK.
+        Masuk menggunakan Admin Passcode server untuk mengelola rilis APK, push notifikasi, komunitas Dengar Bersama, dan database server.
       </p>
       <div id="gateConfigWarn" class="notice warn hidden">
-        ADMIN_PASSCODE belum disetel di environment server. Tambahkan variabel ADMIN_PASSCODE lalu restart server agar dashboard dapat dibuka.
+        ADMIN_PASSCODE belum disetel di environment server. Tambahkan variabel ADMIN_PASSCODE lalu restart server.
       </div>
       <div id="gateError" class="notice error hidden"></div>
       <form id="loginForm">
@@ -618,261 +832,428 @@
             <button type="button" id="togglePassBtn" class="eye-btn">Lihat</button>
           </div>
         </div>
-        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">Buka Dashboard</button>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">Buka Command Center</button>
       </form>
     </div>
   </section>
 
-  <main id="dashboardView" class="wrap hidden">
+  <div id="dashboardView" class="hidden">
     <header class="topbar">
-      <div class="topbar-left">
-        <div class="brand-badge" aria-hidden="true">
-          <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
-            <path d="M9.5 22.5 A8.5 8.5 0 1 1 26.5 22.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round"/>
-            <rect x="13.2" y="19.5" width="2.2" height="4.5" rx="1.1" fill="#FFFFFF"/>
-            <rect x="16.9" y="15.0" width="2.2" height="9.0" rx="1.1" fill="#94A3B8"/>
-            <rect x="20.6" y="18.0" width="2.2" height="6.0" rx="1.1" fill="#FFFFFF"/>
-          </svg>
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 36 36" fill="none">
+              <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="#2EE89B"/>
+              <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
+              <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Archys Command Center</div>
+            <div class="brand-sub" id="serverMetaLine">Server &amp; Community Operations Console</div>
+          </div>
         </div>
-        <div>
-          <div class="brand-title">Archys Admin Dashboard</div>
-          <div class="brand-sub" id="serverMetaLine">Server Monitoring &amp; APK Release Console</div>
+        <div class="topbar-actions">
+          <span class="pill-badge"><span class="dot"></span><span id="lastSyncText">Terhubung</span></span>
+          <select id="refreshIntervalSelect" class="select" style="width:auto;padding:7px 12px;" aria-label="Interval refresh otomatis">
+            <option value="10000">Auto: 10d</option>
+            <option value="30000" selected>Auto: 30d</option>
+            <option value="0">Manual</option>
+          </select>
+          <button type="button" id="refreshBtn" class="btn">Muat Ulang</button>
+          <button type="button" id="logoutBtn" class="btn btn-danger">Keluar</button>
         </div>
-      </div>
-      <div class="topbar-actions">
-        <span class="pill-badge"><span class="dot"></span><span id="lastSyncText">Terhubung</span></span>
-        <select id="refreshIntervalSelect" class="select" style="width:auto;padding:8px 12px;" aria-label="Interval refresh otomatis">
-          <option value="10000">Auto: 10d</option>
-          <option value="30000" selected>Auto: 30d</option>
-          <option value="0">Manual</option>
-        </select>
-        <button type="button" id="refreshBtn" class="btn">Muat Ulang</button>
-        <button type="button" id="logoutBtn" class="btn btn-danger">Keluar</button>
       </div>
     </header>
 
-    <div id="dashBanner" class="notice hidden"></div>
+    <div class="shell">
+      <nav class="rail" aria-label="Navigasi Admin">
+        <div class="rail-group">Operasional</div>
+        <button type="button" class="nav-tab active" data-tab="overview">
+          <span>Ringkasan &amp; Node</span>
+          <span class="nav-count" id="navClientsCount">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="updates">
+          <span>Rilis APK &amp; Banner</span>
+          <span class="nav-count" id="navVersionTag">5.0</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="push">
+          <span>Push Notifikasi OS</span>
+          <span class="nav-count" id="navNotifCount">0</span>
+        </button>
+        <div class="rail-group">Komunitas &amp; Data</div>
+        <button type="button" class="nav-tab" data-tab="community">
+          <span>Dengar Bersama &amp; Chat</span>
+          <span class="nav-count" id="navCommunityCount">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="users-db">
+          <span>Pengguna &amp; Database</span>
+          <span class="nav-count" id="navUsersCount">0</span>
+        </button>
 
-    <section class="kpi-grid" aria-label="Ringkasan Sistem">
-      <article class="kpi-card">
-        <div class="kpi-label">Status &amp; Uptime</div>
-        <div class="kpi-value" id="kpiUptime">-</div>
-        <div class="kpi-sub" id="kpiNodeRuntime">-</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Memori Heap / RSS</div>
-        <div class="kpi-value" id="kpiMemory">-</div>
-        <div class="kpi-sub" id="kpiRegionAuth">-</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Cache Server</div>
-        <div class="kpi-value" id="kpiCache">-</div>
-        <div class="kpi-sub" id="kpiCacheSub">-</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Klien APK (15m / 24j)</div>
-        <div class="kpi-value" id="kpiClients">-</div>
-        <div class="kpi-sub" id="kpiClientsSub">-</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Pengguna Terdaftar</div>
-        <div class="kpi-value" id="kpiUsers">-</div>
-        <div class="kpi-sub" id="kpiOAuthState">-</div>
-      </article>
-      <article class="kpi-card">
-        <div class="kpi-label">Ruang Dengar Bersama</div>
-        <div class="kpi-value" id="kpiRooms">-</div>
-        <div class="kpi-sub" id="kpiRoomsSub">-</div>
-      </article>
-    </section>
-
-    <section class="two-col">
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Pembaruan APK &amp; Notifikasi Pengguna</h2>
-            <p class="panel-sub">Kirim URL unduhan APK, catatan rilis, atau pengumuman live ke seluruh aplikasi Android.</p>
-          </div>
-          <span class="pill-badge mono" id="updateSavedBadge">Belum diterbitkan</span>
+        <div class="rail-footer">
+          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-cyan" style="width:100%;">Buka API Docs</a>
         </div>
+      </nav>
 
-        <form id="updateForm">
-          <div class="form-grid">
-            <div class="field">
-              <label for="latestVersionInput">Versi Terbaru (Semver)</label>
-              <input id="latestVersionInput" class="input mono" type="text" placeholder="5.0.1" required>
-            </div>
-            <div class="field">
-              <label for="latestBuildInput">Build Code</label>
-              <input id="latestBuildInput" class="input mono" type="number" min="1" max="999999" placeholder="501" required>
-            </div>
-          </div>
+      <main class="workspace">
+        <div id="dashBanner" class="notice hidden"></div>
 
-          <div class="field">
-            <label for="apkUrlInput">URL Unduhan APK (https:// atau http:// publik)</label>
-            <input id="apkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys-v5.0.1.apk">
-          </div>
-
-          <div class="field">
-            <label for="updateTitleInput">Judul Notifikasi Update</label>
-            <input id="updateTitleInput" class="input" type="text" placeholder="Archys Music 5.0.1 Tersedia">
-          </div>
-
-          <div class="field">
-            <label for="updateMessageInput">Catatan Rilis / Pesan ke User</label>
-            <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan performa, equalizer presisi, dan ikon Malam bawaan..."></textarea>
-          </div>
-
-          <label class="switch-row" for="forceUpdateInput">
+        <!-- TAB 1: OVERVIEW -->
+        <section id="tab-overview" class="tab-panel">
+          <div class="section-head">
             <div>
-              <span>Wajib Update (Force Update)</span>
-              <small>Menampilkan dialog update tanpa tombol tutup hingga user memperbarui APK</small>
+              <h1>Ringkasan Server &amp; Klien</h1>
+              <p>Telemetri real-time node VPS, memori, hit rate cache, pengguna aktif, dan sesi Dengar Bersama.</p>
             </div>
-            <input id="forceUpdateInput" type="checkbox">
-          </label>
+            <span class="pill-badge mono" id="sseClientsOverviewBadge">0 SSE stream</span>
+          </div>
 
-          <label class="switch-row" for="announcementEnabledInput">
+          <section class="kpi-grid" aria-label="Ringkasan Sistem">
+            <article class="kpi-card">
+              <div class="kpi-label">Uptime &amp; Runtime</div>
+              <div class="kpi-value" id="kpiUptime">-</div>
+              <div class="kpi-sub" id="kpiNodeRuntime">-</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Memori Heap / RSS</div>
+              <div class="kpi-value" id="kpiMemory">-</div>
+              <div class="kpi-sub" id="kpiRegionAuth">-</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Cache Server</div>
+              <div class="kpi-value" id="kpiCache">-</div>
+              <div class="kpi-sub" id="kpiCacheSub">-</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Klien APK (15m / 24j)</div>
+              <div class="kpi-value" id="kpiClients">-</div>
+              <div class="kpi-sub" id="kpiClientsSub">-</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Pengguna Terdaftar</div>
+              <div class="kpi-value" id="kpiUsers">-</div>
+              <div class="kpi-sub" id="kpiOAuthState">-</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Ruang &amp; Obrolan</div>
+              <div class="kpi-value" id="kpiRooms">-</div>
+              <div class="kpi-sub" id="kpiRoomsSub">-</div>
+            </article>
+          </section>
+
+          <section class="two-col">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Distribusi Versi APK &amp; Ikon (24 Jam)</h2>
+                  <p class="panel-sub">Laporan heartbeat otomatis dari perangkat Android yang terhubung.</p>
+                </div>
+              </div>
+              <div class="field">
+                <label>Menurut Versi APK</label>
+                <div class="stat-chips" id="versionChips"></div>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label>Menurut Ikon Aplikasi Aktif</label>
+                <div class="stat-chips" id="iconChips"></div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Aksi Cepat Server</h2>
+                  <p class="panel-sub">Kelola cache, sesi ruang kedaluwarsa, atau sinkronisasi disk VPS.</p>
+                </div>
+              </div>
+              <div class="form-actions" style="margin-top:0;">
+                <button type="button" id="quickFlushCacheBtn" class="btn">Flush Cache Memori</button>
+                <button type="button" id="quickSyncDiskBtn" class="btn btn-cyan">Sync Database ke Disk</button>
+                <button type="button" id="quickExportDbBtn" class="btn btn-primary">Unduh Snapshot JSON</button>
+              </div>
+              <p class="panel-sub" style="margin-top:14px;">
+                Seluruh file database tersimpan secara atomik di direktori data VPS dengan cadangan <span class="mono">.bak</span> otomatis.
+              </p>
+            </div>
+          </section>
+        </section>
+
+        <!-- TAB 2: APK UPDATES & BANNER -->
+        <section id="tab-updates" class="tab-panel hidden">
+          <div class="section-head">
             <div>
-              <span>Aktifkan Pengumuman Live di APK</span>
-              <small>Mengirim pengumuman langsung ke user meskipun belum ganti versi APK</small>
+              <h1>Rilis APK &amp; Pengumuman Live</h1>
+              <p>Terbitkan pembaruan versi APK Android beserta dialog atau banner pengumuman di dalam aplikasi.</p>
             </div>
-            <input id="announcementEnabledInput" type="checkbox">
-          </label>
+            <span class="pill-badge mono" id="updateSavedBadge">Belum diterbitkan</span>
+          </div>
 
-          <div class="form-grid">
-            <div class="field">
-              <label for="announcementTitleInput">Judul Pengumuman</label>
-              <input id="announcementTitleInput" class="input" type="text" placeholder="Info Server / Pemeliharaan">
+          <section class="two-col">
+            <div class="panel">
+              <form id="updateForm">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="latestVersionInput">Versi Terbaru (Semver)</label>
+                    <input id="latestVersionInput" class="input mono" type="text" placeholder="5.0.1" required>
+                  </div>
+                  <div class="field">
+                    <label for="latestBuildInput">Build Code</label>
+                    <input id="latestBuildInput" class="input mono" type="number" min="1" max="999999" placeholder="501" required>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="apkUrlInput">URL Unduhan APK (https:// atau http://)</label>
+                  <input id="apkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys-v5.0.1.apk">
+                </div>
+
+                <div class="field">
+                  <label for="updateTitleInput">Judul Notifikasi Update</label>
+                  <input id="updateTitleInput" class="input" type="text" placeholder="Archys Music 5.0.1 Tersedia">
+                </div>
+
+                <div class="field">
+                  <label for="updateMessageInput">Catatan Rilis / Pesan ke User</label>
+                  <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan playback latar belakang, Obrolan Umum v2, dan penyempurnaan tema iOS..."></textarea>
+                </div>
+
+                <label class="switch-row" for="forceUpdateInput">
+                  <div>
+                    <span>Wajib Update (Force Update)</span>
+                    <small>Dialog update tidak bisa ditutup hingga pengguna mengunduh versi baru</small>
+                  </div>
+                  <input id="forceUpdateInput" type="checkbox">
+                </label>
+
+                <label class="switch-row" for="announcementEnabledInput">
+                  <div>
+                    <span>Aktifkan Pengumuman Live di APK</span>
+                    <small>Menampilkan pengumuman langsung tanpa mewajibkan ganti versi APK</small>
+                  </div>
+                  <input id="announcementEnabledInput" type="checkbox">
+                </label>
+
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="announcementTitleInput">Judul Pengumuman</label>
+                    <input id="announcementTitleInput" class="input" type="text" placeholder="Info Server / Pemeliharaan">
+                  </div>
+                  <div class="field">
+                    <label for="announcementMsgInput">Isi Pengumuman</label>
+                    <input id="announcementMsgInput" class="input" type="text" placeholder="Server Dengar Bersama aktif 24 jam...">
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" id="saveUpdateBtn" class="btn btn-primary">Simpan &amp; Terbitkan ke APK</button>
+                  <button type="button" id="resetUpdateBtn" class="btn btn-danger">Reset ke Default</button>
+                </div>
+              </form>
             </div>
-            <div class="field">
-              <label for="announcementMsgInput">Isi Pengumuman</label>
-              <input id="announcementMsgInput" class="input" type="text" placeholder="Server Dengar Bersama aktif 24 jam...">
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Pratinjau Tampilan APK</h2>
+                  <p class="panel-sub">Simulasi banner dan modal update yang muncul di aplikasi Android.</p>
+                </div>
+              </div>
+              <div class="phone-preview">
+                <div id="previewBannerBox" class="preview-banner hidden">
+                  <div class="preview-banner-title" id="previewAnnouncementTitle">Pengumuman</div>
+                  <div class="preview-banner-msg" id="previewAnnouncementMsg"></div>
+                </div>
+                <div class="preview-modal">
+                  <span class="preview-ver" id="previewVerBadge">v5.0.0 · Build 500</span>
+                  <div class="preview-title" id="previewTitleText">Archys Music 5.0.0</div>
+                  <div class="preview-body" id="previewBodyText">Belum ada catatan rilis.</div>
+                  <div class="preview-url" id="previewUrlText">URL APK belum disetel</div>
+                  <div class="form-actions">
+                    <span class="btn btn-primary" style="pointer-events:none;font-size:12px;padding:7px 14px;" id="previewCtaBtn">Unduh APK</span>
+                    <span class="btn hidden" style="pointer-events:none;font-size:12px;padding:7px 12px;" id="previewForceTag">Wajib Update</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- TAB 3: PUSH NOTIFICATIONS -->
+        <section id="tab-push" class="tab-panel hidden">
+          <div class="section-head">
+            <div>
+              <h1>Push Notifikasi Sistem Android</h1>
+              <p>Siarkan notifikasi heads-up OS langsung ke perangkat aktif melalui SSE stream &amp; polling sinkron.</p>
+            </div>
+            <span class="pill-badge mono" id="sseClientsBadge">0 stream aktif</span>
+          </div>
+
+          <section class="two-col">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Buat Siaran Push</h2>
+                  <p class="panel-sub">Notifikasi dikirim secara real-time ke tray status Android.</p>
+                </div>
+              </div>
+              <form id="pushNotifForm">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="notifTypeSelect">Jenis Notifikasi</label>
+                    <select id="notifTypeSelect" class="select">
+                      <option value="announcement">Pengumuman</option>
+                      <option value="update">Pembaruan APK</option>
+                      <option value="info">Informasi</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="notifVersionInput">Versi / Tag (Opsional)</label>
+                    <input id="notifVersionInput" class="input mono" type="text" placeholder="5.0.1">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="notifTitleInput">Judul Notifikasi</label>
+                  <input id="notifTitleInput" class="input" type="text" placeholder="Contoh: Pembaruan Archys v5.0.1" required>
+                </div>
+                <div class="field">
+                  <label for="notifBodyInput">Isi Pesan Notifikasi</label>
+                  <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan notifikasi yang muncul di bar status Android pengguna..."></textarea>
+                </div>
+                <div class="field">
+                  <label for="notifApkUrlInput">Tautan Unduhan APK (Opsional)</label>
+                  <input id="notifApkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys.apk">
+                </div>
+                <div class="form-actions">
+                  <button type="submit" id="sendNotifBtn" class="btn btn-primary">Kirim Notifikasi Push</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Riwayat Siaran</h2>
+                  <p class="panel-sub">Daftar notifikasi push yang tersimpan di server.</p>
+                </div>
+                <span class="pill-badge mono" id="notifCountBadge">0 notifikasi</span>
+              </div>
+              <div class="table-wrap" id="notifTableWrap"></div>
+            </div>
+          </section>
+        </section>
+
+        <!-- TAB 4: COMMUNITY & LISTEN TOGETHER -->
+        <section id="tab-community" class="tab-panel hidden">
+          <div class="section-head">
+            <div>
+              <h1>Moderasi Dengar Bersama &amp; Obrolan Umum</h1>
+              <p>Pantau sesi mendengarkan bersama, pasang banner sorotan komunitas, moderasi obrolan, dan tinjau laporan.</p>
+            </div>
+            <button type="button" id="cleanupRoomsBtn" class="btn btn-cyan">Bersihkan Ruang Kedaluwarsa</button>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Ruang Dengar Bersama Aktif</h2>
+                <p class="panel-sub">Token host tetap tersembunyi. Admin dapat mengakhiri ruang yang melanggar ketentuan.</p>
+              </div>
+              <span class="pill-badge mono" id="roomsCountBadge">0 ruang</span>
+            </div>
+            <div class="table-wrap" id="roomsTableWrap"></div>
+          </div>
+
+          <section class="two-col">
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Sorotan Obrolan Umum (Pin Banner)</h2>
+                  <p class="panel-sub">Tampilkan kartu pengumuman tersemat di bagian paling atas Obrolan Umum aplikasi.</p>
+                </div>
+                <span class="pill-badge mono" id="pinStatusBadge">Tidak ada pin</span>
+              </div>
+              <form id="pinNoteForm">
+                <div class="field">
+                  <label for="pinTitleInput">Judul Sorotan</label>
+                  <input id="pinTitleInput" class="input" type="text" placeholder="Contoh: Event Dengar Bersama Malam Ini">
+                </div>
+                <div class="field">
+                  <label for="pinTextInput">Isi Pesan Sorotan</label>
+                  <textarea id="pinTextInput" class="textarea" placeholder="Tulis pesan penting untuk seluruh anggota di Obrolan Umum..."></textarea>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" id="savePinBtn" class="btn btn-primary">Pasang Sorotan</button>
+                  <button type="button" id="clearPinBtn" class="btn btn-danger">Lepas Sorotan</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 class="panel-title">Laporan Pengguna Masuk</h2>
+                  <p class="panel-sub">Tinjau pesan obrolan yang dilaporkan anggota komunitas.</p>
+                </div>
+                <span class="pill-badge mono" id="reportsCountBadge">0 laporan</span>
+              </div>
+              <div class="table-wrap" id="reportsTableWrap"></div>
+            </div>
+          </section>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Obrolan Umum Terbaru</h2>
+                <p class="panel-sub">Pesan teks, undangan ruang, dan lagu yang dibagikan di Obrolan Umum.</p>
+              </div>
+              <span class="pill-badge mono" id="globalChatCountBadge">0 pesan</span>
+            </div>
+            <div class="table-wrap" id="globalChatTableWrap"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: USERS & DATABASE -->
+        <section id="tab-users-db" class="tab-panel hidden">
+          <div class="section-head">
+            <div>
+              <h1>Pengguna Terdaftar &amp; Kesehatan Database</h1>
+              <p>Kelola pengguna Cloud Sync, status penyimpanan JSON atomik, pembersihan cache, dan ekspor snapshot.</p>
             </div>
           </div>
 
-          <div class="form-actions">
-            <button type="submit" id="saveUpdateBtn" class="btn btn-primary">Simpan &amp; Terbitkan ke APK</button>
-            <button type="button" id="resetUpdateBtn" class="btn btn-danger">Reset ke Default</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Pratinjau Notifikasi di APK</h2>
-            <p class="panel-sub">Tampilan langsung yang diterima pengguna di aplikasi Android.</p>
-          </div>
-        </div>
-
-        <div class="phone-preview">
-          <div id="previewBannerBox" class="preview-banner hidden">
-            <div class="preview-banner-title" id="previewAnnouncementTitle">Pengumuman</div>
-            <div class="preview-banner-msg" id="previewAnnouncementMsg"></div>
-          </div>
-
-          <div class="preview-modal">
-            <span class="preview-ver" id="previewVerBadge">v5.0.0 · Build 500</span>
-            <div class="preview-title" id="previewTitleText">Archys Music 5.0.0</div>
-            <div class="preview-body" id="previewBodyText">Belum ada catatan rilis.</div>
-            <div class="preview-url" id="previewUrlText">URL APK belum disetel</div>
-            <div class="form-actions">
-              <span class="btn btn-primary" style="pointer-events:none;font-size:12.5px;padding:8px 14px;" id="previewCtaBtn">Unduh APK</span>
-              <span class="btn hidden" style="pointer-events:none;font-size:12px;padding:7px 12px;" id="previewForceTag">Wajib Update</span>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Status Penyimpanan Disk &amp; Cadangan (.bak)</h2>
+                <p class="panel-sub" id="dbDataDirLine">Direktori data VPS</p>
+              </div>
+              <div class="form-actions" style="margin-top:0;">
+                <button type="button" id="dbFlushCacheBtn" class="btn">Flush Cache</button>
+                <button type="button" id="dbSyncDiskBtn" class="btn btn-cyan">Prune &amp; Sync Disk</button>
+                <button type="button" id="dbExportBtn" class="btn btn-primary">Unduh Backup JSON</button>
+              </div>
             </div>
+            <div class="table-wrap" id="dbHealthTableWrap"></div>
           </div>
-        </div>
 
-        <h3 class="panel-title" style="font-size:14.5px;margin-bottom:6px;">Distribusi Klien APK (24 Jam)</h3>
-        <p class="panel-sub" style="margin-bottom:10px;">Versi aplikasi dan preset ikon aktif dari perangkat yang terhubung.</p>
-        <div class="field" style="margin-bottom:10px;">
-          <label>Menurut Versi APK</label>
-          <div class="stat-chips" id="versionChips"></div>
-        </div>
-        <div class="field" style="margin-bottom:0;">
-          <label>Menurut Ikon Aplikasi</label>
-          <div class="stat-chips" id="iconChips"></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="two-col" style="margin-bottom:18px;">
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Kirim Notifikasi Push Langsung ke APK</h2>
-            <p class="panel-sub">Mengirim notifikasi sistem (heads-up tray Android) real-time ke seluruh perangkat.</p>
-          </div>
-          <span class="pill-badge mono" id="sseClientsBadge">0 stream aktif</span>
-        </div>
-
-        <form id="pushNotifForm">
-          <div class="form-grid">
-            <div class="field">
-              <label for="notifTypeSelect">Jenis Notifikasi</label>
-              <select id="notifTypeSelect" class="select">
-                <option value="announcement">Pengumuman</option>
-                <option value="update">Pembaruan APK</option>
-                <option value="info">Informasi</option>
-              </select>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2 class="panel-title">Pengguna Terdaftar (Cloud Sync)</h2>
+                <p class="panel-sub">Pencarian cepat berdasarkan nama, username, atau email pengguna.</p>
+              </div>
+              <span class="pill-badge mono" id="usersCountBadge">0 pengguna</span>
             </div>
-            <div class="field">
-              <label for="notifVersionInput">Versi / Tag (Opsional)</label>
-              <input id="notifVersionInput" class="input mono" type="text" placeholder="5.0.1">
+            <div class="toolbar-row">
+              <input id="userSearchInput" class="input" type="search" placeholder="Cari nama, @username, atau email..." style="max-width:340px;">
             </div>
+            <div class="table-wrap" id="usersTableWrap"></div>
           </div>
-          <div class="field">
-            <label for="notifTitleInput">Judul Notifikasi</label>
-            <input id="notifTitleInput" class="input" type="text" placeholder="Contoh: Pembaruan Archys v5.0.1" required>
-          </div>
-          <div class="field">
-            <label for="notifBodyInput">Isi Pesan Notifikasi</label>
-            <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan notifikasi yang muncul di bar status Android pengguna..."></textarea>
-          </div>
-          <div class="field">
-            <label for="notifApkUrlInput">Tautan Unduhan APK (Opsional)</label>
-            <input id="notifApkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys.apk">
-          </div>
-          <div class="form-actions">
-            <button type="submit" id="sendNotifBtn" class="btn btn-primary">Kirim Notifikasi Push</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="panel-title">Riwayat Notifikasi Push</h2>
-            <p class="panel-sub">Notifikasi yang dikirim ke baki sistem Android pengguna.</p>
-          </div>
-          <span class="pill-badge mono" id="notifCountBadge">0 notifikasi</span>
-        </div>
-        <div class="table-wrap" id="notifTableWrap"></div>
-      </div>
-    </section>
-
-    <section class="panel" style="margin-bottom:18px;">
-      <div class="panel-head">
-        <div>
-          <h2 class="panel-title">Ruang Dengar Bersama Aktif</h2>
-          <p class="panel-sub">Pemantauan sesi real-time (token host disembunyikan demi keamanan).</p>
-        </div>
-        <span class="pill-badge mono" id="roomsCountBadge">0 ruang</span>
-      </div>
-      <div class="table-wrap" id="roomsTableWrap"></div>
-    </section>
-
-    <section class="panel">
-      <div class="panel-head">
-        <div>
-          <h2 class="panel-title">Pengguna Terdaftar (Terbaru)</h2>
-          <p class="panel-sub">Ringkasan akun yang tersinkronisasi melalui Cloud Sync.</p>
-        </div>
-        <span class="pill-badge mono" id="usersCountBadge">0 pengguna</span>
-      </div>
-      <div class="table-wrap" id="usersTableWrap"></div>
-    </section>
-  </main>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script src="/dashboard.js"></script>
 </body>

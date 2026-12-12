@@ -1,10 +1,8 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { sanitizeApkUrl } from './app-update-store.js';
+import { readJsonStoreSync, writeJsonStoreSync, registerStoreMeta } from './db.js';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const NOTIF_FILE = path.resolve(DATA_DIR, 'notifications.json');
+const NOTIF_FILE = 'notifications.json';
 
 const MAX_NOTIFICATIONS = 100;
 const VALID_TYPES = new Set(['update', 'announcement', 'info', 'room']);
@@ -64,37 +62,41 @@ function normalizeItem(raw) {
 
 function readFromDisk() {
   if (cachedNotifications) return cachedNotifications;
-  try {
-    if (fs.existsSync(NOTIF_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(NOTIF_FILE, 'utf8'));
-      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.notifications) ? parsed.notifications : []);
-      cachedNotifications = list
+  cachedNotifications = readJsonStoreSync(
+    NOTIF_FILE,
+    () => [],
+    (parsed) => {
+      const list = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.notifications) ? parsed.notifications : []);
+      return list
         .map(normalizeItem)
         .filter(Boolean)
         .sort((a, b) => b.createdAtMs - a.createdAtMs)
         .slice(0, MAX_NOTIFICATIONS);
-      return cachedNotifications;
     }
-  } catch {
-    // Fallback to empty feed
-  }
-  cachedNotifications = [];
+  );
   return cachedNotifications;
 }
 
 function persistToDisk(list) {
   cachedNotifications = list.slice(0, MAX_NOTIFICATIONS);
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-    const tmp = `${NOTIF_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(cachedNotifications, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, NOTIF_FILE);
-    try { fs.chmodSync(NOTIF_FILE, 0o600); } catch {}
+    writeJsonStoreSync(NOTIF_FILE, cachedNotifications);
   } catch (err) {
     console.warn(`[notification-store] persist skipped: ${err.message}`);
   }
   return cachedNotifications;
 }
+
+registerStoreMeta('notifications', {
+  filename: NOTIF_FILE,
+  count: () => readFromDisk().length,
+  flush: () => {
+    if (cachedNotifications) persistToDisk(cachedNotifications);
+  },
+  exportSafe: () => readFromDisk()
+});
 
 const keepAliveTimer = setInterval(() => {
   if (sseClients.size === 0) return;

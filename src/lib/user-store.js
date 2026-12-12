@@ -1,9 +1,12 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { randomBytes } from 'node:crypto';
+import {
+  readJsonStoreSync,
+  writeJsonStoreSync,
+  registerStoreMeta,
+  sanitizePlainObject
+} from './db.js';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const USERS_FILE = path.resolve(DATA_DIR, 'users.json');
+const USERS_FILE = 'users.json';
 
 const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 const RESERVED_USERNAMES = new Set(['admin', 'archys', 'auvalys', 'root', 'system', 'support', 'official', 'moderator']);
@@ -79,33 +82,41 @@ export function sanitizePictureValue(raw, fallback = '') {
 
 function ensureLoaded() {
   if (storeCache) return storeCache;
-  try {
-    if (fs.existsSync(USERS_FILE)) {
-      const raw = fs.readFileSync(USERS_FILE, 'utf8');
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && parsed.users && typeof parsed.users === 'object') {
-        storeCache = parsed;
-        return storeCache;
-      }
-    }
-  } catch {
-    // Fallback to clean store
-  }
-  storeCache = { users: {} };
+  storeCache = readJsonStoreSync(
+    USERS_FILE,
+    () => ({ users: {} }),
+    (raw) => (raw && typeof raw === 'object' && raw.users && typeof raw.users === 'object' && !Array.isArray(raw.users)
+      ? { users: raw.users }
+      : null)
+  );
   return storeCache;
 }
 
 function persist() {
   try {
-    fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
-    const tmp = `${USERS_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(storeCache, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, USERS_FILE);
-    try { fs.chmodSync(USERS_FILE, 0o600); } catch {}
+    writeJsonStoreSync(USERS_FILE, storeCache);
   } catch (err) {
     console.warn(`[user-store] persist skipped: ${err.message}`);
   }
 }
+
+registerStoreMeta('users', {
+  filename: USERS_FILE,
+  count: () => Object.keys(ensureLoaded().users || {}).length,
+  flush: () => {
+    if (storeCache) persist();
+  },
+  exportSafe: () => {
+    const st = ensureLoaded();
+    return Object.values(st.users || {}).map((u) => ({
+      id: u?.id || '',
+      name: u?.name || '',
+      username: u?.username || '',
+      createdAt: u?.createdAt || null,
+      lastLoginAt: u?.lastLoginAt || null
+    }));
+  }
+});
 
 export function isUsernameAvailable(raw, excludeUserId = null) {
   const check = validateUsernameFormat(raw);
@@ -371,8 +382,10 @@ function sanitizeArray(val, maxItems = 250) {
   const out = [];
   for (const item of val) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    if (JSON.stringify(item).length > 16384) continue;
-    out.push(item);
+    const clean = sanitizePlainObject(item, 5);
+    if (!clean || typeof clean !== 'object') continue;
+    if (JSON.stringify(clean).length > 16384) continue;
+    out.push(clean);
     if (out.length >= maxItems) break;
   }
   return out;

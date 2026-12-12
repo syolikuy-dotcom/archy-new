@@ -1274,6 +1274,42 @@ class ListenTogetherRequestItem {
   }
 }
 
+Map<String, List<String>> _parseReactionsMap(dynamic raw) {
+  final out = <String, List<String>>{};
+  if (raw is! Map) return out;
+  raw.forEach((key, val) {
+    final emoji = key?.toString().trim() ?? '';
+    if (emoji.isNotEmpty && val is List) {
+      final ids = val
+          .map((e) => e?.toString().trim() ?? '')
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (ids.isNotEmpty) out[emoji] = ids;
+    }
+  });
+  return out;
+}
+
+class GlobalChatPinnedNote {
+  final String title;
+  final String text;
+  final int updatedAtMs;
+
+  const GlobalChatPinnedNote({
+    required this.title,
+    required this.text,
+    this.updatedAtMs = 0,
+  });
+
+  factory GlobalChatPinnedNote.fromJson(Map<String, dynamic> json) {
+    return GlobalChatPinnedNote(
+      title: (json['title'] ?? 'Sorotan Komunitas').toString(),
+      text: (json['text'] ?? '').toString(),
+      updatedAtMs: (json['updatedAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class ListenTogetherChatMessage {
   final String id;
   final String senderId;
@@ -1282,6 +1318,9 @@ class ListenTogetherChatMessage {
   final String senderPicture;
   final String text;
   final String type;
+  final MusicItem? track;
+  final GlobalChatReply? replyTo;
+  final Map<String, List<String>> reactions;
   final int createdAtMs;
 
   const ListenTogetherChatMessage({
@@ -1292,10 +1331,15 @@ class ListenTogetherChatMessage {
     this.senderPicture = '',
     required this.text,
     this.type = 'text',
+    this.track,
+    this.replyTo,
+    this.reactions = const {},
     this.createdAtMs = 0,
   });
 
   factory ListenTogetherChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawTrack = json['track'];
+    final rawReply = json['replyTo'];
     return ListenTogetherChatMessage(
       id: (json['id'] ?? '').toString(),
       senderId: (json['senderId'] ?? '').toString(),
@@ -1304,6 +1348,13 @@ class ListenTogetherChatMessage {
       senderPicture: (json['senderPicture'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
       type: (json['type'] ?? 'text').toString(),
+      track: rawTrack is Map
+          ? MusicItem.fromJson(Map<String, dynamic>.from(rawTrack))
+          : null,
+      replyTo: rawReply is Map
+          ? GlobalChatReply.fromJson(Map<String, dynamic>.from(rawReply))
+          : null,
+      reactions: _parseReactionsMap(json['reactions']),
       createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
     );
   }
@@ -1387,6 +1438,8 @@ class GlobalChatMessage {
   final String text;
   final GlobalChatReply? replyTo;
   final GlobalChatRoomInvite? roomInvite;
+  final MusicItem? track;
+  final Map<String, List<String>> reactions;
   final int createdAtMs;
 
   const GlobalChatMessage({
@@ -1399,12 +1452,15 @@ class GlobalChatMessage {
     this.text = '',
     this.replyTo,
     this.roomInvite,
+    this.track,
+    this.reactions = const {},
     this.createdAtMs = 0,
   });
 
   factory GlobalChatMessage.fromJson(Map<String, dynamic> json) {
     final rawReply = json['replyTo'];
     final rawInvite = json['roomInvite'];
+    final rawTrack = json['track'];
     return GlobalChatMessage(
       id: (json['id'] ?? '').toString(),
       senderId: (json['senderId'] ?? '').toString(),
@@ -1419,6 +1475,10 @@ class GlobalChatMessage {
       roomInvite: rawInvite is Map
           ? GlobalChatRoomInvite.fromJson(Map<String, dynamic>.from(rawInvite))
           : null,
+      track: rawTrack is Map
+          ? MusicItem.fromJson(Map<String, dynamic>.from(rawTrack))
+          : null,
+      reactions: _parseReactionsMap(json['reactions']),
       createdAtMs: (json['createdAt'] as num?)?.toInt() ?? 0,
     );
   }
@@ -1439,6 +1499,7 @@ class ListenTogetherRoom {
   final List<ListenTogetherMember> memberProfiles;
   final MusicItem? currentTrack;
   final List<MusicItem> queue;
+  final int queueCount;
   final List<ListenTogetherRequestItem> requests;
   final List<ListenTogetherChatMessage> messages;
   final bool isPlaying;
@@ -1460,6 +1521,7 @@ class ListenTogetherRoom {
     this.memberProfiles = const [],
     this.currentTrack,
     this.queue = const [],
+    this.queueCount = 0,
     this.requests = const [],
     this.messages = const [],
     this.isPlaying = false,
@@ -1517,6 +1579,7 @@ class ListenTogetherRoom {
     if (json['track'] is Map) {
       track = MusicItem.fromJson(Map<String, dynamic>.from(json['track'] as Map));
     }
+    final parsedQueue = _parseMusicItemList(json['queue']);
     return ListenTogetherRoom(
       roomCode: (json['roomCode'] ?? json['code'] ?? '').toString(),
       name: (json['name'] ?? '').toString(),
@@ -1532,7 +1595,8 @@ class ListenTogetherRoom {
       members: members,
       memberProfiles: memberProfiles,
       currentTrack: track,
-      queue: _parseMusicItemList(json['queue']),
+      queue: parsedQueue,
+      queueCount: (json['queueCount'] as num?)?.toInt() ?? parsedQueue.length,
       requests: requests,
       messages: messages,
       isPlaying: json['isPlaying'] == true,
