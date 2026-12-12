@@ -19,6 +19,10 @@
     loginSubmitBtn: byId('loginSubmitBtn'),
 
     globalQuickSearch: byId('globalQuickSearch'),
+    mobileNavMenuBtn: byId('mobileNavMenuBtn'),
+    mobileNavDrawer: byId('mobileNavDrawer'),
+    mobileQuickSearch: byId('mobileQuickSearch'),
+    mobileLogoutAction: byId('mobileLogoutAction'),
     topSyncBtn: byId('topSyncBtn'),
     breadcrumbPage: byId('breadcrumbPage'),
     serverMetaLine: byId('serverMetaLine'),
@@ -151,7 +155,6 @@
   };
 
   const subNavBtns = Array.from(document.querySelectorAll('.sl-subnav-btn[data-page]'));
-  const bottomNavBtns = Array.from(document.querySelectorAll('.bottom-tab-btn[data-page]'));
   const pageViews = Array.from(document.querySelectorAll('.page-view'));
   const releaseTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-reltab]'));
   const communityTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-commtab]'));
@@ -251,6 +254,34 @@
   function buildEmptyState(text, actionLabel, onAction) {
     const box = document.createElement('div');
     box.className = 'empty-state';
+    const ns = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(ns, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('fill', 'none');
+    icon.setAttribute('stroke', 'currentColor');
+    icon.setAttribute('stroke-width', '1.75');
+    icon.setAttribute('stroke-linecap', 'round');
+    icon.setAttribute('stroke-linejoin', 'round');
+    icon.setAttribute('aria-hidden', 'true');
+    const c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', '12');
+    c.setAttribute('cy', '12');
+    c.setAttribute('r', '9');
+    const l1 = document.createElementNS(ns, 'line');
+    l1.setAttribute('x1', '12');
+    l1.setAttribute('y1', '8');
+    l1.setAttribute('x2', '12');
+    l1.setAttribute('y2', '12');
+    const l2 = document.createElementNS(ns, 'line');
+    l2.setAttribute('x1', '12');
+    l2.setAttribute('y1', '16');
+    l2.setAttribute('x2', '12.01');
+    l2.setAttribute('y2', '16');
+    icon.appendChild(c);
+    icon.appendChild(l1);
+    icon.appendChild(l2);
+    box.appendChild(icon);
+
     const msg = document.createElement('div');
     msg.textContent = text;
     box.appendChild(msg);
@@ -258,7 +289,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-sm';
-      btn.style.marginTop = '12px';
+      btn.style.marginTop = '8px';
       btn.textContent = actionLabel;
       btn.addEventListener('click', onAction);
       box.appendChild(btn);
@@ -290,9 +321,15 @@
     return span;
   }
 
+  function closeMobileDrawer() {
+    if (els.mobileNavDrawer) els.mobileNavDrawer.classList.add('hidden');
+    if (els.mobileNavMenuBtn) els.mobileNavMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+
   function switchPage(nextPage, syncHash = true) {
     if (!PAGE_TITLES[nextPage]) nextPage = 'overview';
     activePage = nextPage;
+    closeMobileDrawer();
     if (syncHash && window.location.hash !== `#${nextPage}`) {
       try {
         window.history.replaceState(null, '', `#${nextPage}`);
@@ -303,9 +340,6 @@
     els.breadcrumbPage.textContent = PAGE_TITLES[nextPage];
 
     subNavBtns.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.page === nextPage);
-    });
-    bottomNavBtns.forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.page === nextPage);
     });
     pageViews.forEach((sec) => {
@@ -339,9 +373,6 @@
   subNavBtns.forEach((btn) => {
     btn.addEventListener('click', () => switchPage(btn.dataset.page));
   });
-  bottomNavBtns.forEach((btn) => {
-    btn.addEventListener('click', () => switchPage(btn.dataset.page));
-  });
   document.querySelectorAll('[data-page-link]').forEach((a) => {
     a.addEventListener('click', (ev) => {
       ev.preventDefault();
@@ -355,6 +386,17 @@
     btn.addEventListener('click', () => switchCommunityTab(btn.dataset.commtab));
   });
 
+  if (els.mobileNavMenuBtn && els.mobileNavDrawer) {
+    els.mobileNavMenuBtn.addEventListener('click', () => {
+      const opening = els.mobileNavDrawer.classList.contains('hidden');
+      els.mobileNavDrawer.classList.toggle('hidden', !opening);
+      els.mobileNavMenuBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening && els.mobileQuickSearch) {
+        setTimeout(() => els.mobileQuickSearch.focus(), 40);
+      }
+    });
+  }
+
   window.addEventListener('hashchange', () => {
     const hash = window.location.hash.replace(/^#/, '');
     if (PAGE_TITLES[hash]) switchPage(hash, false);
@@ -362,6 +404,7 @@
 
   // Solare "/" shortcut for quick search jump & cross-page filter sync
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') closeMobileDrawer();
     if (ev.key !== '/' || !adminPasscode) return;
     const tag = (document.activeElement?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
@@ -372,48 +415,54 @@
     }
   });
 
-  if (els.globalQuickSearch) {
-    els.globalQuickSearch.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Enter') return;
-      const q = (els.globalQuickSearch.value || '').trim().toLowerCase();
-      if (!q) return;
-      if (q.startsWith('/api') || q.includes('route') || q.includes('diag') || q.includes('oauth')) {
-        els.routeSearchInput.value = q;
-        switchPage('diagnostics');
+  function runQuickSearch(rawQuery) {
+    const q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) return;
+    closeMobileDrawer();
+    if (q.startsWith('/api') || q.includes('route') || q.includes('diag') || q.includes('oauth')) {
+      els.routeSearchInput.value = q;
+      switchPage('diagnostics');
+      renderRoutesTable();
+    } else if (q.includes('user') || q.includes('@') || q.includes('pengguna') || q.includes('db') || q.includes('json')) {
+      els.userSearchInput.value = q;
+      switchPage('data');
+      renderUsersTable(cachedUsers);
+    } else if (q.includes('apk') || q.includes('push') || q.includes('rilis') || q.includes('notif')) {
+      switchPage('releases');
+    } else if (q.includes('ruang') || q.includes('chat') || q.includes('obrolan') || q.includes('lapor')) {
+      els.commSearchInput.value = q;
+      switchPage('community');
+      if (latestOverview) {
+        renderRoomsTable(latestOverview.listenTogether?.rooms);
+        renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
+        renderReportsTable(latestOverview.reports);
+      }
+    } else {
+      els.commSearchInput.value = q;
+      els.userSearchInput.value = q;
+      els.routeSearchInput.value = q;
+      if (activePage === 'community' && latestOverview) {
+        renderRoomsTable(latestOverview.listenTogether?.rooms);
+        renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
+        renderReportsTable(latestOverview.reports);
+      } else if (activePage === 'data') {
+        renderUsersTable(cachedUsers);
+      } else if (activePage === 'diagnostics') {
         renderRoutesTable();
-      } else if (q.includes('user') || q.includes('@') || q.includes('pengguna') || q.includes('db') || q.includes('json')) {
-        els.userSearchInput.value = q;
+      } else {
         switchPage('data');
         renderUsersTable(cachedUsers);
-      } else if (q.includes('apk') || q.includes('push') || q.includes('rilis') || q.includes('notif')) {
-        switchPage('releases');
-      } else if (q.includes('ruang') || q.includes('chat') || q.includes('obrolan') || q.includes('lapor')) {
-        els.commSearchInput.value = q;
-        switchPage('community');
-        if (latestOverview) {
-          renderRoomsTable(latestOverview.listenTogether?.rooms);
-          renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
-          renderReportsTable(latestOverview.reports);
-        }
-      } else {
-        els.commSearchInput.value = q;
-        els.userSearchInput.value = q;
-        els.routeSearchInput.value = q;
-        if (activePage === 'community' && latestOverview) {
-          renderRoomsTable(latestOverview.listenTogether?.rooms);
-          renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
-          renderReportsTable(latestOverview.reports);
-        } else if (activePage === 'data') {
-          renderUsersTable(cachedUsers);
-        } else if (activePage === 'diagnostics') {
-          renderRoutesTable();
-        } else {
-          switchPage('data');
-          renderUsersTable(cachedUsers);
-        }
       }
-    });
+    }
   }
+
+  [els.globalQuickSearch, els.mobileQuickSearch].forEach((input) => {
+    if (!input) return;
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      runQuickSearch(input.value);
+    });
+  });
 
   /* =========================================================
      OVERVIEW TELEMETRY METERS, GAUGE, SPARKLINE & FEED
@@ -1407,6 +1456,12 @@
   });
 
   els.logoutBtn.addEventListener('click', () => lockDashboard(''));
+  if (els.mobileLogoutAction) {
+    els.mobileLogoutAction.addEventListener('click', () => {
+      closeMobileDrawer();
+      lockDashboard('');
+    });
+  }
   els.topSyncBtn.addEventListener('click', () => fetchOverview(true));
   els.refreshIntervalSelect.addEventListener('change', startPolling);
 

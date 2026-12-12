@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070707">
 <title>Archys — Admin Console</title>
-<meta name="description" content="Konsol administrasi Archys dengan tema Solare untuk memantau telemetri server, rilis APK, push OS, komunitas Dengar Bersama, penyimpanan JSON, dan diagnostik REST.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23f26419'/%3E%3Cpath d='M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z' fill='%23ffffff'/%3E%3Crect x='21.25' y='10.75' width='2.8' height='11.5' rx='1.4' fill='white'/%3E%3Crect x='25.95' y='13.75' width='2.8' height='8.5' rx='1.4' fill='white'/%3E%3C/svg%3E">
+<meta name="description" content="Konsol administrasi Archys dengan antarmuka Solare untuk telemetri node VPS, rilis APK, siaran push OS, Dengar Bersama, penyimpanan JSON, dan diagnostik REST.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23f26419'/%3E%3Cpath d='M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z' fill='%23ffffff'/%3E%3Crect x='21.25' y='10.75' width='2.8' height='11.5' rx='1.4' fill='white'/%3E%3Crect x='25.95' y='13.75' width='2.8' height='8.5' rx='1.4' fill='white'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Mona+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Mona+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     color-scheme: dark;
@@ -33,6 +34,7 @@
     --sl-text: #f5f5f4;
     --sl-text-2: #a8a29e;
     --sl-text-3: #6f6a66;
+    --sl-body: #e7e5e4;
     --sl-accent: rgb(var(--sl-500));
     --sl-accent-2: rgb(var(--sl-400));
     --sl-accent-3: rgb(var(--sl-700));
@@ -63,7 +65,7 @@
 
   body {
     background: var(--sl-bg);
-    color: var(--sl-text);
+    color: var(--sl-body);
     font-family: var(--sans);
     font-size: 14px;
     line-height: 1.5;
@@ -76,6 +78,7 @@
     position: relative;
   }
 
+  /* Exact we.solare.cc ambient top glow & 56px masked hairline grid */
   body::before {
     content: '';
     position: fixed;
@@ -114,6 +117,7 @@
     font-family: var(--sans);
     font-weight: 600;
     letter-spacing: -0.015em;
+    color: var(--sl-text);
   }
 
   a {
@@ -133,8 +137,8 @@
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
-    outline: 2px solid var(--sl-accent);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(var(--sl-500) / 0.35);
   }
 
   input[type="number"]::-webkit-outer-spin-button,
@@ -168,6 +172,10 @@
 
   .mono, code, pre, kbd {
     font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular {
     font-variant-numeric: tabular-nums;
   }
 
@@ -221,17 +229,16 @@
   .sl-rise > *:nth-child(n+6) { animation-delay: 0.25s; }
 
   /* =========================================================
-     SOLARE SHARED PRIMITIVES (.brand-tile, .sl-card, .sl-search, .sl-copy-btn)
+     SOLARE PRIMITIVES (.brand-tile, .sl-card, .sl-box, .sl-menu)
      ========================================================= */
   .brand-tile {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
     width: 30px;
     height: 30px;
-    border-radius: 8px;
-    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset, 0 8px 20px -8px rgb(var(--sl-500) / 0.75);
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(160deg, rgb(var(--sl-400)), rgb(var(--sl-500)) 55%, rgb(var(--sl-700)));
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.3) inset, 0 6px 18px -6px rgb(var(--sl-500) / 0.6);
     color: var(--sl-on-accent);
     flex-shrink: 0;
   }
@@ -255,15 +262,66 @@
     transition: border-color 0.15s var(--sl-ease), background-color 0.15s var(--sl-ease);
   }
 
-  .sl-card-pad {
-    padding: 18px 20px;
+  /* TitledGreyBox anatomy exact match from we.solare.cc */
+  .sl-box {
+    overflow: hidden;
+  }
+
+  .sl-box-head {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--sl-line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.015);
+  }
+
+  .sl-box-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .sl-box-icon {
+    width: 16px;
+    height: 16px;
+    color: rgb(var(--sl-400));
+    flex-shrink: 0;
+  }
+
+  .sl-box-title {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    color: var(--sl-text);
+    letter-spacing: -0.01em;
+  }
+
+  .sl-box-sub {
+    font-size: 12px;
+    color: var(--sl-text-3);
+    margin-top: 2px;
+  }
+
+  .sl-box-body {
+    padding: 1rem;
+  }
+
+  .sl-menu {
+    background: #101010;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.9);
   }
 
   .sl-search {
     position: relative;
     display: flex;
     align-items: center;
-    width: 16rem;
+    width: 15rem;
     max-width: 100%;
     min-width: 0;
   }
@@ -313,7 +371,7 @@
   }
 
   .sl-link-btn {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     color: var(--sl-accent-2);
   }
@@ -325,8 +383,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
     border-radius: var(--sl-r-sm);
     color: var(--sl-text-2);
     background: var(--sl-panel-2);
@@ -463,14 +521,8 @@
     transition: border-color 0.15s, box-shadow 0.15s;
   }
 
-  .auth-input::placeholder {
-    color: #a8a29e;
-  }
-
-  .auth-input:hover {
-    border-color: #d6d3d1;
-  }
-
+  .auth-input::placeholder { color: #a8a29e; }
+  .auth-input:hover { border-color: #d6d3d1; }
   .auth-input:focus {
     outline: none;
     border-color: rgb(var(--sl-500));
@@ -491,11 +543,7 @@
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;
   }
-
-  .auth-eye-btn:hover {
-    background: #f5f5f4;
-    color: #1c1917;
-  }
+  .auth-eye-btn:hover { background: #f5f5f4; color: #1c1917; }
 
   .auth-notice {
     border-radius: 8px;
@@ -504,18 +552,8 @@
     margin-bottom: 14px;
     border: 1px solid transparent;
   }
-
-  .auth-notice.warn {
-    background: #fffbeb;
-    border-color: #fde68a;
-    color: #92400e;
-  }
-
-  .auth-notice.error {
-    background: #fef2f2;
-    border-color: #fecaca;
-    color: #b91c1c;
-  }
+  .auth-notice.warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .auth-notice.error { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 
   .auth-caps-hint {
     font-size: 12px;
@@ -526,29 +564,23 @@
   .auth-submit-btn {
     width: 100%;
     height: 42px;
-    border: none;
+    border: 1px solid rgb(var(--sl-700));
     border-radius: 8px;
     background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
     color: #ffffff;
     font-weight: 600;
     font-size: 14px;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -8px rgb(var(--sl-500) / 0.65);
-    transition: transform 0.14s var(--sl-ease), filter 0.15s;
+    transition: transform 0.1s var(--sl-ease), filter 0.15s;
   }
-
-  .auth-submit-btn:hover:not(:disabled) {
-    filter: brightness(1.06);
-  }
-
-  .auth-submit-btn:active:not(:disabled) {
-    transform: scale(0.99);
-  }
-
-  .auth-submit-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  .auth-submit-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .auth-submit-btn:active:not(:disabled) { transform: translateY(1px); }
+  .auth-submit-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
   .auth-card-footer {
     padding: 14px 20px;
@@ -565,18 +597,8 @@
     margin-bottom: 10px;
   }
 
-  .auth-spec-item {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .auth-spec-k {
-    font-size: 11px;
-    color: #a8a29e;
-    font-family: var(--mono);
-  }
-
+  .auth-spec-item { display: flex; flex-direction: column; min-width: 0; }
+  .auth-spec-k { font-size: 11px; color: #a8a29e; font-family: var(--mono); }
   .auth-spec-v {
     font-size: 12px;
     font-weight: 600;
@@ -604,7 +626,6 @@
     text-underline-offset: 3px;
     text-decoration-color: #d6d3d1;
   }
-
   .auth-footer-links a:hover {
     text-decoration-color: rgb(var(--sl-500));
     color: rgb(var(--sl-600));
@@ -622,6 +643,7 @@
 
   /* =========================================================
      SOLARE NAVIGATION BAR (56px) + STICKY SUBNAVIGATION (44px)
+     EXACT MATCH WITH WE.SOLARE.CC — NO BOTTOM TABBAR
      ========================================================= */
   .app-shell {
     position: relative;
@@ -633,7 +655,7 @@
     position: sticky;
     top: 0;
     z-index: 42;
-    background: rgba(7, 7, 7, 0.86);
+    background: rgba(7, 7, 7, 0.72);
     backdrop-filter: saturate(140%) blur(14px);
     -webkit-backdrop-filter: saturate(140%) blur(14px);
     border-bottom: 1px solid var(--sl-line);
@@ -642,39 +664,65 @@
   .sl-navbar-inner {
     max-width: 1200px;
     margin: 0 auto;
+    width: 100%;
     height: 3.5rem;
     padding: 0 1rem;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
   }
 
   .sl-nav-brand {
     display: inline-flex;
     align-items: center;
     gap: 10px;
+    color: var(--sl-text);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: -0.01em;
     flex-shrink: 0;
   }
 
   .sl-nav-wordmark {
-    font-size: 15.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--sl-text);
   }
 
-  .sl-nav-meta-chip {
-    display: inline-flex;
+  /* NavigationBar__Crumb from we.solare.cc */
+  .sl-nav-crumb {
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 2px 8px;
-    border-radius: 6px;
-    font-family: var(--mono);
-    font-size: 11.5px;
+    gap: 10px;
+    color: var(--sl-text-3);
+    font-size: 13px;
+    min-width: 0;
+  }
+
+  .sl-nav-crumb .slash {
+    color: var(--sl-line-2);
+    font-size: 18px;
+    font-weight: 300;
+    line-height: 1;
+  }
+
+  .sl-nav-crumb .label {
     color: var(--sl-text-2);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--sl-line);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sl-nav-crumb .crumb-badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 99px;
+    color: var(--sl-accent-2);
+    background: var(--sl-accent-soft);
+    border: 1px solid var(--sl-accent-line);
     white-space: nowrap;
   }
 
@@ -692,34 +740,99 @@
     box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
   }
 
-  .sl-nav-actions {
+  /* NavigationBar__Right from we.solare.cc */
+  .sl-nav-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    margin-left: auto;
+    gap: 6px;
     min-width: 0;
   }
 
+  .sl-nav-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 34px;
+    min-width: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--sl-text-2);
+    background: transparent;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  }
+
+  .sl-nav-icon-btn:hover {
+    color: var(--sl-text);
+    background: var(--sl-hover);
+  }
+
+  .sl-nav-icon-btn.active {
+    color: var(--sl-text);
+    background: var(--sl-hover);
+    border-color: var(--sl-line);
+  }
+
+  .sl-nav-icon-btn.dash {
+    border-color: var(--sl-line-2);
+    color: var(--sl-text);
+    background: rgba(255, 255, 255, 0.02);
+  }
+
+  .sl-nav-icon-btn.dash:hover {
+    border-color: var(--sl-accent-line);
+    background: var(--sl-accent-soft);
+  }
+
+  .sl-nav-icon-btn.danger:hover {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.12);
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .sl-nav-select {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--sl-line-2);
+    background: rgba(255, 255, 255, 0.02);
+    color: var(--sl-text-2);
+    font-size: 12.5px;
+    font-family: var(--mono);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+  }
+  .sl-nav-select:hover {
+    color: var(--sl-text);
+    border-color: #3c3c3c;
+  }
+
+  /* Sticky SubNavigation exact match from we.solare.cc (always visible on desktop + mobile) */
   .sl-subnav {
     position: sticky;
     top: 3.5rem;
-    z-index: 40;
+    z-index: 30;
     width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
     background: rgba(7, 7, 7, 0.72);
     backdrop-filter: saturate(140%) blur(14px);
     -webkit-backdrop-filter: saturate(140%) blur(14px);
     border-bottom: 1px solid var(--sl-line);
-    overflow-x: auto;
-    scrollbar-width: none;
+    margin-top: -1px;
   }
-
-  .sl-subnav::-webkit-scrollbar {
-    display: none;
-  }
+  .sl-subnav::-webkit-scrollbar { display: none; }
 
   .sl-subnav-inner {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 0 1rem;
+    padding: 0 0.75rem;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -736,35 +849,69 @@
     position: relative;
     display: inline-flex;
     align-items: center;
+    gap: 7px;
     height: 44px;
     padding: 0 12px;
     background: transparent;
     border: none;
     color: var(--sl-text-2);
-    font-size: 13.5px;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     font-weight: 500;
     white-space: nowrap;
+    isolation: isolate;
     cursor: pointer;
     transition: color 0.15s;
   }
 
+  .sl-subnav-btn::before {
+    content: '';
+    position: absolute;
+    inset: 7px 2px;
+    border-radius: 7px;
+    background: transparent;
+    transition: background-color 0.15s;
+    z-index: -1;
+  }
+
+  .sl-subnav-btn::after {
+    content: '';
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: transparent;
+    transition: background-color 0.15s;
+  }
+
+  .sl-subnav-btn svg {
+    width: 15px;
+    height: 15px;
+    color: var(--sl-text-3);
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+
   .sl-subnav-btn:hover {
     color: var(--sl-text);
+  }
+  .sl-subnav-btn:hover::before {
+    background: var(--sl-hover);
+  }
+  .sl-subnav-btn:hover svg {
+    color: var(--sl-text-2);
   }
 
   .sl-subnav-btn.active {
     color: var(--sl-text);
     font-weight: 600;
   }
-
+  .sl-subnav-btn.active svg {
+    color: var(--sl-accent-2);
+  }
   .sl-subnav-btn.active::after {
-    content: '';
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: 0;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
     background: var(--sl-accent);
     box-shadow: 0 0 12px rgb(var(--sl-500) / 0.55);
   }
@@ -772,85 +919,117 @@
   .sl-subnav-meta {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     font-size: 12px;
     color: var(--sl-text-3);
     white-space: nowrap;
     flex-shrink: 0;
   }
 
+  /* Responsive Navbar Mobile Drawer (replaces bottom tabbar cleanly under Navbar) */
+  .sl-mobile-trigger {
+    display: none;
+  }
+
+  .sl-mobile-drawer {
+    position: sticky;
+    top: calc(3.5rem + 43px);
+    z-index: 35;
+    max-width: 1200px;
+    margin: 8px auto 0;
+    padding: 0 1rem;
+  }
+
+  .sl-mobile-drawer-card {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
   /* =========================================================
-     MAIN CONTENT BLOCK (max-width: 1200px Solare PageContentBlock)
+     PAGE CONTENT BLOCK (max-width: 1200px Solare PageContentBlock)
      ========================================================= */
   .sl-container {
     max-width: 1200px;
-    margin: 1.5rem auto 4rem;
+    margin: 1.5rem auto 3rem;
     padding: 0 1rem;
   }
 
   /* =========================================================
-     SOLARE BUTTONS, INPUTS, SELECTS & NOTICES
+     SOLARE BUTTONS (Button__ButtonStyle exact match), INPUTS & SWITCHES
      ========================================================= */
   .btn {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
     height: 36px;
     padding: 0 14px;
-    border-radius: var(--sl-r-sm);
+    border-radius: 8px;
     border: 1px solid var(--sl-line-2);
-    background: var(--sl-panel-2);
+    background: rgba(255, 255, 255, 0.03);
     color: var(--sl-text);
-    font-size: 13px;
+    font-size: 0.85rem;
+    line-height: 1.25rem;
     font-weight: 600;
     white-space: nowrap;
     flex-shrink: 0;
     cursor: pointer;
-    transition: background-color 0.15s, border-color 0.15s, transform 0.15s var(--sl-ease), filter 0.15s;
+    transition: filter 0.15s, background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+
+  .btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
   }
 
   .btn:hover:not(:disabled) {
-    background: var(--sl-hover);
-    border-color: #404040;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: #3c3c3c;
   }
 
-  .btn:active:not(:disabled) { transform: scale(0.98); }
-  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
   .btn-primary {
-    border-color: transparent;
+    border-color: rgb(var(--sl-700));
     background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
     color: var(--sl-on-accent);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -10px rgb(var(--sl-500) / 0.65);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 1px 2px rgba(0, 0, 0, 0.45);
   }
-
   .btn-primary:hover:not(:disabled) {
     background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
-    filter: brightness(1.07);
-    border-color: transparent;
+    border-color: rgb(var(--sl-700));
+    filter: brightness(1.08);
   }
 
   .btn-amber {
-    background: var(--sl-accent-soft);
+    color: rgb(var(--sl-200));
     border-color: var(--sl-accent-line);
-    color: var(--sl-accent-2);
+    background: var(--sl-accent-soft);
+  }
+  .btn-amber:hover:not(:disabled) {
+    background: rgb(var(--sl-500) / 0.18);
+    border-color: rgb(var(--sl-500) / 0.55);
   }
 
   .btn-danger {
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.35);
     color: #fecaca;
+    border-color: rgba(239, 68, 68, 0.45);
+    background: rgba(239, 68, 68, 0.12);
   }
   .btn-danger:hover:not(:disabled) {
-    background: rgba(239, 68, 68, 0.2);
-    border-color: rgba(239, 68, 68, 0.5);
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(239, 68, 68, 0.65);
   }
 
   .btn-sm {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 12px;
+    height: 31px;
+    padding: 0 11px;
+    font-size: 12.5px;
     border-radius: 7px;
   }
 
@@ -863,22 +1042,9 @@
     background: var(--sl-panel-solid);
     color: var(--sl-text-2);
   }
-
-  .notice.ok {
-    border-color: rgba(34, 197, 94, 0.35);
-    background: rgba(34, 197, 94, 0.1);
-    color: #bbf7d0;
-  }
-  .notice.warn {
-    border-color: rgba(245, 158, 11, 0.38);
-    background: rgba(245, 158, 11, 0.12);
-    color: #fde68a;
-  }
-  .notice.error {
-    border-color: rgba(239, 68, 68, 0.4);
-    background: rgba(239, 68, 68, 0.12);
-    color: #fecaca;
-  }
+  .notice.ok { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.1); color: #bbf7d0; }
+  .notice.warn { border-color: rgba(245, 158, 11, 0.38); background: rgba(245, 158, 11, 0.12); color: #fde68a; }
+  .notice.error { border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
 
   .field {
     display: flex;
@@ -896,7 +1062,7 @@
 
   .input, .textarea, .select {
     width: 100%;
-    background: #0d0d0d;
+    background: #0b0b0b;
     border: 1px solid var(--sl-line-2);
     border-radius: var(--sl-r-sm);
     padding: 9px 12px;
@@ -904,24 +1070,17 @@
     font-size: 13.5px;
     transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
   }
-
-  .input::placeholder, .textarea::placeholder {
-    color: var(--sl-text-3);
-  }
-
-  .input:hover, .textarea:hover, .select:hover {
-    border-color: #3c3c3c;
-  }
-
+  .input::placeholder, .textarea::placeholder { color: var(--sl-text-3); }
+  .input:hover, .textarea:hover, .select:hover { border-color: #3c3c3c; }
   .input:focus, .textarea:focus, .select:focus {
     outline: none;
     border-color: var(--sl-accent);
-    box-shadow: 0 0 0 3px rgb(var(--sl-500) / 0.16);
-    background: #0f0f0f;
+    box-shadow: 0 0 0 3px var(--sl-accent-soft);
+    background: #0e0e0e;
   }
 
   .textarea {
-    min-height: 86px;
+    min-height: 84px;
     resize: vertical;
   }
 
@@ -934,8 +1093,91 @@
     background: var(--sl-panel-solid);
   }
 
+  /* Solare Switch__ToggleContainer exact implementation */
+  .sl-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 14px;
+    border-radius: var(--sl-r-sm);
+    background: #0c0c0c;
+    border: 1px solid var(--sl-line);
+    margin-bottom: 12px;
+  }
+
+  .sl-switch-copy span {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--sl-text);
+  }
+
+  .sl-switch-copy small {
+    display: block;
+    font-size: 11.5px;
+    color: var(--sl-text-3);
+    margin-top: 1px;
+  }
+
+  .sl-toggle {
+    position: relative;
+    user-select: none;
+    width: 2.5rem;
+    height: 22px;
+    flex: none;
+  }
+
+  .sl-toggle input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  .sl-toggle-track {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 22px;
+    border-radius: 9999px;
+    background: #1a1a1a;
+    border: 1px solid var(--sl-line-2);
+    transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .sl-toggle-track::before {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    top: 2px;
+    right: calc(100% - 18px);
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    transition: right 0.18s var(--sl-ease);
+  }
+
+  .sl-toggle input[type="checkbox"]:checked + .sl-toggle-track {
+    background: linear-gradient(180deg, rgb(var(--sl-400)), rgb(var(--sl-600)));
+    border-color: rgb(var(--sl-700));
+    box-shadow: 0 0 14px -4px rgb(var(--sl-500) / 0.7);
+  }
+
+  .sl-toggle input[type="checkbox"]:checked + .sl-toggle-track::before {
+    right: 2px;
+  }
+
+  .sl-toggle input[type="checkbox"]:focus-visible + .sl-toggle-track {
+    box-shadow: 0 0 0 3px rgb(var(--sl-500) / 0.35);
+  }
+
   /* =========================================================
-     SOLARE PAGE HEADER + SERVER ROW + RESOURCE METERS
+     SOLARE PAGE HEAD, SERVER ROW & STAT BLOCKS
      ========================================================= */
   .sl-page-head {
     display: flex;
@@ -947,7 +1189,7 @@
   }
 
   .sl-page-head h1 {
-    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
     font-weight: 700;
     letter-spacing: -0.025em;
     color: var(--sl-text);
@@ -968,10 +1210,10 @@
     white-space: nowrap;
   }
 
-  /* Signature Solare ServerRow Card */
+  /* Signature Solare ServerRow (GreyRowBox + ServerRow proportions) */
   .server-row-card {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 2.1fr) auto;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 2.05fr) auto;
     align-items: center;
     gap: 20px;
     padding: 16px 18px;
@@ -980,22 +1222,40 @@
 
   .server-row-card:hover {
     border-color: var(--sl-line-2);
-    background: rgba(28, 28, 28, 0.72);
+    background: rgba(28, 28, 28, 0.7);
   }
 
-  .server-id-block {
+  .server-id-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
     min-width: 0;
   }
+
+  .server-row-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--sl-text-2);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--sl-line);
+  }
+
+  .server-id-block { min-width: 0; }
 
   .server-title-line {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 9px;
     min-width: 0;
   }
 
   .server-title-line h2 {
-    font-size: 15.5px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--sl-text);
     overflow: hidden;
@@ -1003,32 +1263,22 @@
     white-space: nowrap;
   }
 
-  .server-meta-chips {
+  .server-inline-meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    margin-top: 8px;
-  }
-
-  .sl-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    border-radius: 6px;
+    margin-top: 4px;
     font-family: var(--mono);
     font-size: 11.5px;
-    color: var(--sl-text-2);
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid var(--sl-line);
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--sl-text-3);
   }
 
-  /* Solare 3-meter horizontal grid (4px rounded bars) */
+  .server-inline-meta .meta-sep {
+    color: var(--sl-line-2);
+  }
+
+  /* 3-Meter Grid matching we.solare.cc ServerRow */
   .meters-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1037,9 +1287,7 @@
     min-width: 0;
   }
 
-  .meter-item {
-    min-width: 0;
-  }
+  .meter-item { min-width: 0; }
 
   .meter-head {
     display: flex;
@@ -1050,9 +1298,18 @@
   }
 
   .meter-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 12px;
     color: var(--sl-text-3);
     white-space: nowrap;
+  }
+
+  .meter-label svg {
+    width: 13px;
+    height: 13px;
+    color: var(--sl-text-3);
   }
 
   .meter-value {
@@ -1093,7 +1350,7 @@
 
   .grid-2-asym {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.98fr);
     gap: 14px;
     margin-bottom: 16px;
     align-items: stretch;
@@ -1114,14 +1371,30 @@
     margin-bottom: 16px;
   }
 
+  /* Solare StatBlock KPI Cards */
   .kpi-card {
     padding: 15px 17px;
   }
 
+  .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
   .kpi-k {
     font-size: 12px;
+    font-weight: 500;
     color: var(--sl-text-3);
-    margin-bottom: 5px;
+  }
+
+  .kpi-ico {
+    width: 15px;
+    height: 15px;
+    color: var(--sl-text-3);
+    flex-shrink: 0;
   }
 
   .kpi-v {
@@ -1144,42 +1417,18 @@
     text-overflow: ellipsis;
   }
 
-  .card-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin-bottom: 14px;
-  }
-
-  .card-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--sl-text);
-  }
-
-  .card-sub {
-    font-size: 12.5px;
-    color: var(--sl-text-3);
-    margin-top: 2px;
-  }
-
   /* Telemetry Gauge + Sparkline */
   .gauge-split {
     display: grid;
-    grid-template-columns: 148px minmax(0, 1fr);
-    gap: 18px;
+    grid-template-columns: 144px minmax(0, 1fr);
+    gap: 20px;
     align-items: center;
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--sl-line);
-    margin-bottom: 14px;
   }
 
   .gauge-box {
     position: relative;
-    width: 140px;
-    height: 140px;
+    width: 136px;
+    height: 136px;
     margin: 0 auto;
     display: grid;
     place-items: center;
@@ -1192,7 +1441,7 @@
 
   .gauge-pct {
     font-family: var(--mono);
-    font-size: 22px;
+    font-size: 21px;
     font-weight: 700;
     color: var(--sl-text);
   }
@@ -1210,16 +1459,16 @@
     gap: 8px;
     font-size: 12px;
     color: var(--sl-text-3);
-    margin-bottom: 6px;
+    margin-bottom: 8px;
   }
 
   .spark-svg {
     width: 100%;
-    height: 46px;
+    height: 54px;
     display: block;
   }
 
-  /* Feed */
+  /* Activity Feed */
   .feed-list {
     display: flex;
     flex-direction: column;
@@ -1237,26 +1486,11 @@
     transition: background-color 0.15s;
   }
 
-  .feed-row:hover {
-    background: var(--sl-hover);
-  }
+  .feed-row:hover { background: var(--sl-hover); }
+  .feed-row:last-child { border-bottom: none; }
 
-  .feed-row:last-child {
-    border-bottom: none;
-  }
-
-  .feed-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--sl-text);
-  }
-
-  .feed-desc {
-    font-size: 12px;
-    color: var(--sl-text-2);
-    margin-top: 2px;
-  }
-
+  .feed-title { font-size: 13px; font-weight: 600; color: var(--sl-text); }
+  .feed-desc { font-size: 12px; color: var(--sl-text-2); margin-top: 2px; }
   .feed-time {
     font-family: var(--mono);
     font-size: 11.5px;
@@ -1279,6 +1513,9 @@
   }
 
   .seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     border: none;
     background: transparent;
     color: var(--sl-text-2);
@@ -1290,36 +1527,11 @@
     white-space: nowrap;
     transition: background-color 0.14s, color 0.14s;
   }
-
   .seg-btn:hover { color: var(--sl-text); }
-
   .seg-btn.active {
     background: var(--sl-accent-soft);
     color: var(--sl-accent-2);
     box-shadow: inset 0 0 0 1px var(--sl-accent-line);
-  }
-
-  /* Solare Switch Row */
-  .switch-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 11px 14px;
-    border-radius: var(--sl-r-sm);
-    background: #0d0d0d;
-    border: 1px solid var(--sl-line);
-    margin-bottom: 12px;
-    cursor: pointer;
-  }
-
-  .switch-row span { font-size: 13px; font-weight: 600; color: var(--sl-text); }
-  .switch-row small { display: block; font-size: 11.5px; color: var(--sl-text-3); }
-  .switch-row input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    accent-color: rgb(var(--sl-500));
-    flex-shrink: 0;
   }
 
   .form-actions {
@@ -1333,8 +1545,8 @@
   .device-frame {
     background: #090909;
     border: 1px solid var(--sl-line-2);
-    border-radius: 18px;
-    padding: 14px 16px 18px;
+    border-radius: 14px;
+    padding: 14px 16px 16px;
   }
 
   .device-statusbar {
@@ -1350,31 +1562,16 @@
   }
 
   .os-notif-sim {
-    background: rgba(255, 255, 255, 0.035);
+    background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--sl-line-2);
-    border-radius: 12px;
+    border-radius: 10px;
     padding: 12px 14px;
     margin-bottom: 10px;
   }
 
-  .os-notif-app {
-    font-size: 11.5px;
-    color: var(--sl-accent-2);
-    font-weight: 600;
-    margin-bottom: 3px;
-  }
-
-  .os-notif-title {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: var(--sl-text);
-  }
-
-  .os-notif-body {
-    font-size: 12.5px;
-    color: var(--sl-text-2);
-    margin-top: 2px;
-  }
+  .os-notif-app { font-size: 11.5px; color: var(--sl-accent-2); font-weight: 600; margin-bottom: 3px; }
+  .os-notif-title { font-size: 13.5px; font-weight: 700; color: var(--sl-text); }
+  .os-notif-body { font-size: 12.5px; color: var(--sl-text-2); margin-top: 2px; }
 
   .preview-banner {
     border-radius: 10px;
@@ -1388,41 +1585,16 @@
   .preview-banner-msg { font-size: 12px; color: rgb(var(--sl-200)); margin-top: 2px; overflow-wrap: anywhere; }
 
   .preview-modal {
-    border-radius: 12px;
+    border-radius: 10px;
     background: #111111;
     border: 1px solid var(--sl-line);
     padding: 14px;
   }
 
-  .preview-ver {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--sl-accent-2);
-    margin-bottom: 4px;
-  }
-
-  .preview-title {
-    font-size: 15.5px;
-    font-weight: 700;
-    margin-bottom: 6px;
-    overflow-wrap: anywhere;
-  }
-
-  .preview-body {
-    font-size: 12.5px;
-    color: var(--sl-text-2);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    margin-bottom: 8px;
-  }
-
-  .preview-url {
-    font-family: var(--mono);
-    font-size: 11.5px;
-    color: var(--sl-accent-2);
-    overflow-wrap: anywhere;
-    margin-bottom: 12px;
-  }
+  .preview-ver { font-family: var(--mono); font-size: 11.5px; color: var(--sl-accent-2); margin-bottom: 4px; }
+  .preview-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; overflow-wrap: anywhere; color: var(--sl-text); }
+  .preview-body { font-size: 12.5px; color: var(--sl-text-2); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 8px; }
+  .preview-url { font-family: var(--mono); font-size: 11.5px; color: var(--sl-accent-2); overflow-wrap: anywhere; margin-bottom: 12px; }
 
   /* Distribution */
   .dist-list {
@@ -1473,10 +1645,8 @@
     white-space: nowrap;
   }
 
-  tbody tr:hover {
-    background: var(--sl-hover);
-  }
-
+  tbody tr { transition: background-color 0.12s; }
+  tbody tr:hover { background: var(--sl-hover); }
   tr:last-child td { border-bottom: none; }
 
   .num-cell {
@@ -1498,86 +1668,47 @@
     border: 1px solid var(--sl-line-2);
     white-space: nowrap;
   }
-
-  .sl-tag.ok {
-    color: #bbf7d0;
-    background: rgba(34, 197, 94, 0.12);
-    border-color: rgba(34, 197, 94, 0.35);
-  }
-
-  .sl-tag.accent {
-    color: rgb(var(--sl-200));
-    background: var(--sl-accent-soft);
-    border-color: var(--sl-accent-line);
-  }
-
-  .sl-tag.amber {
-    color: #fde68a;
-    background: rgba(245, 158, 11, 0.12);
-    border-color: rgba(245, 158, 11, 0.35);
-  }
-
-  .sl-tag.red {
-    color: #fecaca;
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.35);
-  }
+  .sl-tag.ok { color: #bbf7d0; background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.35); }
+  .sl-tag.accent { color: rgb(var(--sl-200)); background: var(--sl-accent-soft); border-color: var(--sl-accent-line); }
+  .sl-tag.amber { color: #fde68a; background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35); }
+  .sl-tag.red { color: #fecaca; background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); }
 
   .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     padding: 26px 18px;
     text-align: center;
     color: var(--sl-text-3);
     font-size: 13px;
   }
 
+  .empty-state svg {
+    width: 24px;
+    height: 24px;
+    color: var(--sl-text-3);
+    opacity: 0.7;
+  }
+
   .sl-footer {
     max-width: 1200px;
     margin: 0 auto 2.5rem;
     padding: 0 1rem;
-    text-align: center;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     font-size: 12px;
     color: var(--sl-text-3);
   }
 
-  /* Mobile Bottom Tabbar */
-  .bottom-tabbar {
-    display: none;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 45;
-    background: rgba(7, 7, 7, 0.94);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-top: 1px solid var(--sl-line-2);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .bottom-tab-btn {
-    min-height: 44px;
-    border: none;
-    background: transparent;
-    border-radius: 8px;
-    color: var(--sl-text-2);
-    font-size: 11px;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 6px 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .bottom-tab-btn.active {
-    background: var(--sl-accent-soft);
-    color: var(--sl-accent-2);
-  }
-
-  /* Responsive Rules */
-  @media (max-width: 960px) {
+  /* =========================================================
+     RESPONSIVE RULES (NO TABBAR ON ANY SCREEN — NAVBAR ONLY)
+     ========================================================= */
+  @media (max-width: 980px) {
     .server-row-card {
       grid-template-columns: minmax(0, 1fr);
       gap: 14px;
@@ -1588,25 +1719,39 @@
     .grid-2-asym, .grid-2 {
       grid-template-columns: minmax(0, 1fr);
     }
+    .sl-subnav-meta {
+      display: none;
+    }
   }
 
-  @media (max-width: 820px) {
-    .sl-subnav { display: none; }
-    .bottom-tabbar { display: grid; }
-    .sl-container { margin-bottom: 5.5rem; }
-    .sl-nav-meta-chip { display: none; }
-    .gauge-split { grid-template-columns: minmax(0, 1fr); }
-    .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 767px) {
+    .sl-nav-crumb,
+    .sl-nav-search,
+    .sl-nav-desktop-only {
+      display: none !important;
+    }
+    .sl-mobile-trigger {
+      display: inline-flex;
+    }
+    .gauge-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .grid-3 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 639px) {
     .sl-search { width: 100%; }
     .sl-search > kbd { display: none; }
-    .sl-nav-search { display: none; }
     .meters-grid, .grid-4, .grid-3, .auth-node-specs {
       grid-template-columns: minmax(0, 1fr);
     }
     .auth-card-body { padding: 24px 20px 20px; }
+    .sl-subnav-btn {
+      padding: 0 10px;
+      font-size: 13px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1617,7 +1762,7 @@
 </head>
 <body>
   <!-- =========================================================
-       PRE-AUTH VIEW: SOLARE SUNLIT HORIZON & AUTH CARD
+       PRE-AUTH GATE: SOLARE SUNLIT HORIZON & AUTH CARD
        ========================================================= -->
   <section id="gateView" class="auth-stage">
     <div class="sun" aria-hidden="true"></div>
@@ -1652,7 +1797,14 @@
             </div>
           </div>
           <div id="capsHint" class="auth-caps-hint hidden">Peringatan: Caps Lock sedang aktif.</div>
-          <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">Masuk ke Konsol</button>
+          <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+              <polyline points="10 17 15 12 10 7"/>
+              <line x1="15" y1="12" x2="3" y2="12"/>
+            </svg>
+            Masuk ke Konsol
+          </button>
         </form>
       </div>
 
@@ -1689,58 +1841,129 @@
   </section>
 
   <!-- =========================================================
-       AUTHENTICATED WORKSPACE: SOLARE NAVBAR + STICKY SUBNAV
+       AUTHENTICATED WORKSPACE: SOLARE NAVBAR + SUBNAV (NO TABBAR)
        ========================================================= -->
   <div id="dashboardView" class="app-shell hidden">
     <header class="sl-navbar">
       <div class="sl-navbar-inner">
-        <div class="sl-nav-brand">
-          <a href="#overview" data-page-link="overview" style="display:inline-flex;align-items:center;gap:10px;">
-            <span class="brand-tile" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 36 36" fill="none">
-                <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="white"/>
-                <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
-                <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
-              </svg>
-            </span>
-            <span class="sl-nav-wordmark">Archys</span>
-          </a>
-          <span class="sl-nav-meta-chip">
-            <span class="sl-status-dot" aria-hidden="true"></span>
-            <span id="serverMetaLine">Memuat node...</span>
+        <a href="#overview" data-page-link="overview" class="sl-nav-brand">
+          <span class="brand-tile" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 36 36" fill="none">
+              <path d="M22.34 6.9A11.75 11.75 0 1 0 27.44 25.62A9.75 9.75 0 1 1 22.34 6.9Z" fill="white"/>
+              <rect x="21.25" y="10.75" width="2.8" height="11.5" rx="1.4" fill="white"/>
+              <rect x="25.95" y="13.75" width="2.8" height="8.5" rx="1.4" fill="white"/>
+            </svg>
           </span>
+          <span class="sl-nav-wordmark">Archys</span>
+        </a>
+
+        <div class="sl-nav-crumb">
+          <span class="slash" aria-hidden="true">/</span>
+          <span class="sl-status-dot" aria-hidden="true"></span>
+          <span class="label" id="serverMetaLine">Memuat node...</span>
+          <span class="crumb-badge">Admin</span>
         </div>
 
-        <div class="sl-nav-actions">
+        <nav class="sl-nav-right" aria-label="Utilitas Navbar">
           <div class="sl-search sl-nav-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="7"></circle>
               <path d="m20 20-3.5-3.5"></path>
             </svg>
-            <input id="globalQuickSearch" type="search" placeholder="Cari cepat halaman / data..." aria-label="Cari cepat">
+            <input id="globalQuickSearch" type="search" placeholder="Cari halaman / data..." aria-label="Cari cepat">
             <kbd>/</kbd>
           </div>
-          <select id="refreshIntervalSelect" class="select compact-select" aria-label="Interval refresh otomatis">
+
+          <select id="refreshIntervalSelect" class="sl-nav-select sl-nav-desktop-only" aria-label="Interval refresh otomatis">
             <option value="10000">10s</option>
             <option value="30000" selected>30s</option>
             <option value="0">Manual</option>
           </select>
-          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-sm">Docs</a>
-          <button type="button" id="topSyncBtn" class="btn btn-primary btn-sm">Segarkan</button>
-          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Keluar</button>
-        </div>
+
+          <a href="/docs" target="_blank" rel="noopener noreferrer" class="sl-nav-icon-btn dash sl-nav-desktop-only" title="Dokumentasi REST API">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Docs</span>
+          </a>
+
+          <button type="button" id="topSyncBtn" class="sl-nav-icon-btn dash" title="Sinkronkan ulang konsol">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="23 4 23 10 17 10"/>
+              <polyline points="1 20 1 14 7 14"/>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+            </svg>
+            <span>Segarkan</span>
+          </button>
+
+          <button type="button" id="logoutBtn" class="sl-nav-icon-btn danger" title="Keluar dari konsol" aria-label="Keluar dari konsol">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+
+          <button type="button" id="mobileNavMenuBtn" class="sl-nav-icon-btn sl-mobile-trigger" aria-expanded="false" aria-controls="mobileNavDrawer" title="Menu Utilitas">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+        </nav>
       </div>
     </header>
 
-    <nav class="sl-subnav" aria-label="Subnavigasi Konsol">
+    <nav class="sl-subnav" aria-label="Navigasi Halaman Konsol">
       <div class="sl-subnav-inner">
         <div class="sl-subnav-tabs">
-          <button type="button" class="sl-subnav-btn active" data-page="overview">Ikhtisar</button>
-          <button type="button" class="sl-subnav-btn" data-page="releases">Rilis &amp; Push</button>
-          <button type="button" class="sl-subnav-btn" data-page="community">Komunitas</button>
-          <button type="button" class="sl-subnav-btn" data-page="data">Data &amp; Pengguna</button>
-          <button type="button" class="sl-subnav-btn" data-page="diagnostics">Diagnostik</button>
+          <button type="button" class="sl-subnav-btn active" data-page="overview">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="8" rx="2"/>
+              <rect x="2" y="13" width="20" height="8" rx="2"/>
+              <line x1="6" y1="7" x2="6.01" y2="7"/>
+              <line x1="6" y1="17" x2="6.01" y2="17"/>
+            </svg>
+            <span>Ikhtisar</span>
+          </button>
+          <button type="button" class="sl-subnav-btn" data-page="releases">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Rilis &amp; Push</span>
+          </button>
+          <button type="button" class="sl-subnav-btn" data-page="community">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Komunitas</span>
+          </button>
+          <button type="button" class="sl-subnav-btn" data-page="data">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <ellipse cx="12" cy="5" rx="9" ry="3"/>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+            </svg>
+            <span>Data &amp; Pengguna</span>
+          </button>
+          <button type="button" class="sl-subnav-btn" data-page="diagnostics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 17 10 11 4 5"/>
+              <line x1="12" y1="19" x2="20" y2="19"/>
+            </svg>
+            <span>Diagnostik</span>
+          </button>
         </div>
+
         <div class="sl-subnav-meta">
           <span id="breadcrumbPage" style="color:var(--sl-text-2);font-weight:500;">Ikhtisar Sistem</span>
           <span aria-hidden="true">·</span>
@@ -1748,6 +1971,23 @@
         </div>
       </div>
     </nav>
+
+    <!-- Dropdown Drawer anchored to Navbar for Mobile Utilities -->
+    <div id="mobileNavDrawer" class="sl-mobile-drawer hidden">
+      <div class="sl-menu sl-mobile-drawer-card">
+        <div class="sl-search" style="width:100%;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input id="mobileQuickSearch" type="search" placeholder="Cari endpoint, pengguna, ruang..." aria-label="Cari cepat mobile">
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="flex:1;">Buka Docs API</a>
+          <button type="button" id="mobileLogoutAction" class="btn btn-danger btn-sm">Keluar Konsol</button>
+        </div>
+      </div>
+    </div>
 
     <main class="sl-container">
       <div id="dashBanner" class="notice hidden"></div>
@@ -1766,21 +2006,38 @@
 
         <!-- Solare ServerRow Signature Summary Card -->
         <div class="sl-card server-row-card">
-          <div class="server-id-block">
-            <div class="server-title-line">
-              <span class="sl-status-dot" aria-hidden="true"></span>
-              <h2>Node Utama Archys VPS</h2>
+          <div class="server-id-wrap">
+            <div class="server-row-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/>
+                <rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                <line x1="6" y1="6" x2="6.01" y2="6"/>
+                <line x1="6" y1="18" x2="6.01" y2="18"/>
+              </svg>
             </div>
-            <div class="server-meta-chips">
-              <span class="sl-chip" id="runtimeArchLabel">node · linux</span>
-              <span class="sl-chip" id="kpiOAuthChip">OAuth: -</span>
+            <div class="server-id-block">
+              <div class="server-title-line">
+                <span class="sl-status-dot" aria-hidden="true"></span>
+                <h2>Node Utama Archys VPS</h2>
+              </div>
+              <div class="server-inline-meta">
+                <span id="runtimeArchLabel">node · linux</span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+                <span id="kpiOAuthChip">OAuth: -</span>
+              </div>
             </div>
           </div>
 
           <div class="meters-grid">
             <div class="meter-item">
               <div class="meter-head">
-                <span class="meter-label">Heap Memori</span>
+                <span class="meter-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                    <rect x="9" y="9" width="6" height="6"/>
+                  </svg>
+                  Heap
+                </span>
                 <span class="meter-value" id="memHeapLabel">0 / 0 MB</span>
               </div>
               <div class="meter-track"><div class="meter-fill" id="memHeapBar" style="width:0%"></div></div>
@@ -1788,7 +2045,12 @@
 
             <div class="meter-item">
               <div class="meter-head">
-                <span class="meter-label">RSS Memori</span>
+                <span class="meter-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                  </svg>
+                  RSS
+                </span>
                 <span class="meter-value" id="memRssLabel">0 MB</span>
               </div>
               <div class="meter-track"><div class="meter-fill" id="memRssBar" style="width:0%"></div></div>
@@ -1796,7 +2058,12 @@
 
             <div class="meter-item">
               <div class="meter-head">
-                <span class="meter-label">Okupansi Cache</span>
+                <span class="meter-label">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+                  </svg>
+                  Cache
+                </span>
                 <span class="meter-value" id="cacheBarLabel">0 / 500 · 0%</span>
               </div>
               <div class="meter-track"><div class="meter-fill soft" id="cacheBarFill" style="width:0%"></div></div>
@@ -1809,103 +2076,172 @@
           </div>
         </div>
 
-        <!-- 4-Column Metric Strip -->
+        <!-- 4-Column StatBlock Strip -->
         <section class="grid-4" aria-label="Metrik Utama">
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Uptime Layanan</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Uptime Layanan</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="kpiUptime">-</div>
             <div class="kpi-sub" id="kpiUptimeSub">-</div>
           </div>
+
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Perangkat APK (15m / 24j)</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Perangkat APK (15m / 24j)</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                <line x1="12" y1="18" x2="12.01" y2="18"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="kpiClients">-</div>
             <div class="kpi-sub" id="kpiClientsSub">Heartbeat aktif</div>
           </div>
+
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Akun Cloud Sync</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Akun Cloud Sync</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="kpiUsers">-</div>
             <div class="kpi-sub" id="kpiOAuthState">-</div>
           </div>
+
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Komunitas &amp; Laporan</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Komunitas &amp; Laporan</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M9 18V5l12-2v13"/>
+                <circle cx="6" cy="18" r="3"/>
+                <circle cx="18" cy="16" r="3"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="kpiRooms">-</div>
             <div class="kpi-sub" id="kpiRoomsSub">-</div>
           </div>
         </section>
 
-        <!-- Gauge + Sparkline & Activity Feed -->
+        <!-- TitledGreyBox: Gauge + Sparkline & Activity Feed -->
         <section class="grid-2-asym">
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Profil Memori &amp; Grafik Sesi</h2>
-                <p class="card-sub">Sampel penggunaan heap dan beban klien selama sesi operator aktif.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 3v18h18"/>
+                    <path d="m19 9-5 5-4-4-3 3"/>
+                  </svg>
+                  <h2 class="sl-box-title">Profil Memori &amp; Grafik Sesi</h2>
+                </div>
+                <p class="sl-box-sub">Sampel penggunaan heap dan beban klien selama sesi operator aktif.</p>
               </div>
-              <button type="button" id="quickExportDbBtn" class="btn btn-primary btn-sm">Unduh Backup</button>
+              <button type="button" id="quickExportDbBtn" class="btn btn-primary btn-sm">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Unduh Backup
+              </button>
             </div>
 
-            <div class="gauge-split">
-              <div class="gauge-box">
-                <svg width="140" height="140" viewBox="0 0 156 156" aria-hidden="true">
-                  <circle cx="78" cy="78" r="62" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>
-                  <circle id="memGaugeCircle" cx="78" cy="78" r="62" fill="none" stroke="#f26419" stroke-width="10" stroke-linecap="round" stroke-dasharray="389.56" stroke-dashoffset="389.56" transform="rotate(-90 78 78)"/>
-                </svg>
-                <div class="gauge-center">
-                  <div class="gauge-pct" id="memGaugePct">0%</div>
-                  <div class="gauge-lbl">Heap Used</div>
+            <div class="sl-box-body">
+              <div class="gauge-split">
+                <div class="gauge-box">
+                  <svg width="136" height="136" viewBox="0 0 156 156" aria-hidden="true">
+                    <circle cx="78" cy="78" r="62" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>
+                    <circle id="memGaugeCircle" cx="78" cy="78" r="62" fill="none" stroke="#f26419" stroke-width="10" stroke-linecap="round" stroke-dasharray="389.56" stroke-dashoffset="389.56" transform="rotate(-90 78 78)"/>
+                  </svg>
+                  <div class="gauge-center">
+                    <div class="gauge-pct" id="memGaugePct">0%</div>
+                    <div class="gauge-lbl">Heap Used</div>
+                  </div>
                 </div>
-              </div>
 
-              <div style="min-width:0;">
-                <div class="spark-head">
-                  <span>Riwayat Heap Sesi</span>
-                  <span class="mono" id="sparkMeta">Menunggu sampel...</span>
+                <div style="min-width:0;">
+                  <div class="spark-head">
+                    <span>Riwayat Heap Sesi</span>
+                    <span class="mono" id="sparkMeta">Menunggu sampel...</span>
+                  </div>
+                  <svg class="spark-svg" id="telemetrySparkSvg" viewBox="0 0 600 46" preserveAspectRatio="none" aria-hidden="true">
+                    <defs>
+                      <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f26419" stop-opacity="0.34"/>
+                        <stop offset="100%" stop-color="#f26419" stop-opacity="0"/>
+                      </linearGradient>
+                    </defs>
+                    <path id="sparkAreaPath" fill="url(#sparkGrad)" d=""/>
+                    <path id="sparkLinePath" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round" d=""/>
+                  </svg>
                 </div>
-                <svg class="spark-svg" id="telemetrySparkSvg" viewBox="0 0 600 46" preserveAspectRatio="none" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="sparkGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#f26419" stop-opacity="0.34"/>
-                      <stop offset="100%" stop-color="#f26419" stop-opacity="0"/>
-                    </linearGradient>
-                  </defs>
-                  <path id="sparkAreaPath" fill="url(#sparkGrad)" d=""/>
-                  <path id="sparkLinePath" fill="none" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round" d=""/>
-                </svg>
               </div>
             </div>
           </div>
 
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Umpan Aktivitas Terbaru</h2>
-                <p class="card-sub">Ruang Dengar Bersama, siaran push, dan laporan terkini.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="12" y1="8" x2="12" y2="12"/>
+                    <line x1="12" y1="16" x2="12.01" y2="16"/>
+                  </svg>
+                  <h2 class="sl-box-title">Umpan Aktivitas Terbaru</h2>
+                </div>
+                <p class="sl-box-sub">Ruang Dengar Bersama, siaran push, dan laporan terkini.</p>
               </div>
             </div>
-            <div class="feed-list" id="activityFeedWrap"></div>
+            <div class="sl-box-body">
+              <div class="feed-list" id="activityFeedWrap"></div>
+            </div>
           </div>
         </section>
 
-        <!-- APK Versions & Launcher Icons -->
+        <!-- TitledGreyBox: APK Versions & Launcher Icons -->
         <section class="grid-2">
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Distribusi Versi APK</h2>
-                <p class="card-sub">Proporsi versi aplikasi aktif 24 jam terakhir.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  </svg>
+                  <h2 class="sl-box-title">Distribusi Versi APK</h2>
+                </div>
+                <p class="sl-box-sub">Proporsi versi aplikasi aktif 24 jam terakhir.</p>
               </div>
             </div>
-            <div class="dist-list" id="versionBarsWrap"></div>
+            <div class="sl-box-body">
+              <div class="dist-list" id="versionBarsWrap"></div>
+            </div>
           </div>
 
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Preferensi Ikon Launcher APK</h2>
-                <p class="card-sub">Ikon yang dipilih pengguna pada perangkat Android.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                  </svg>
+                  <h2 class="sl-box-title">Preferensi Ikon Launcher APK</h2>
+                </div>
+                <p class="sl-box-sub">Ikon yang dipilih pengguna pada perangkat Android.</p>
               </div>
             </div>
-            <div class="dist-list" id="iconBarsWrap"></div>
+            <div class="sl-box-body">
+              <div class="dist-list" id="iconBarsWrap"></div>
+            </div>
           </div>
         </section>
       </section>
@@ -1923,156 +2259,187 @@
         </div>
 
         <section class="grid-2-asym">
-          <div class="sl-card sl-card-pad">
-            <div class="seg-tabs" role="tablist" aria-label="Mode Rilis">
-              <button type="button" class="seg-btn active" data-reltab="apk">Konfigurasi Rilis APK</button>
-              <button type="button" class="seg-btn" data-reltab="push">Siaran Push OS</button>
-            </div>
-
-            <div id="relPanel-apk">
-              <form id="updateForm">
-                <div class="grid-2" style="margin-bottom:0;gap:12px;">
-                  <div class="field">
-                    <label for="latestVersionInput">Versi Terbaru (Semver)</label>
-                    <input id="latestVersionInput" class="input mono" type="text" placeholder="5.0.1" required>
-                  </div>
-                  <div class="field">
-                    <label for="latestBuildInput">Build Code</label>
-                    <input id="latestBuildInput" class="input mono" type="number" min="1" max="999999" placeholder="501" required>
-                  </div>
-                </div>
-
-                <div class="field">
-                  <label for="apkUrlInput">URL Unduhan APK</label>
-                  <input id="apkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys-v5.0.1.apk">
-                </div>
-
-                <div class="field">
-                  <label for="updateTitleInput">Judul Dialog Update</label>
-                  <input id="updateTitleInput" class="input" type="text" placeholder="Archys Music 5.0.1 Tersedia">
-                </div>
-
-                <div class="field">
-                  <label for="updateMessageInput">Catatan Rilis</label>
-                  <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan playback latar belakang, Obrolan Umum baru, dan penyempurnaan tema..."></textarea>
-                </div>
-
-                <label class="switch-row" for="forceUpdateInput">
-                  <div>
-                    <span>Wajib Update (Force Update)</span>
-                    <small>Dialog tidak dapat ditutup sampai pengguna memperbarui APK</small>
-                  </div>
-                  <input id="forceUpdateInput" type="checkbox">
-                </label>
-
-                <label class="switch-row" for="announcementEnabledInput">
-                  <div>
-                    <span>Aktifkan Banner Pengumuman Live</span>
-                    <small>Tampilkan info instan di beranda APK tanpa memaksa ganti versi</small>
-                  </div>
-                  <input id="announcementEnabledInput" type="checkbox">
-                </label>
-
-                <div class="grid-2" style="margin-bottom:0;gap:12px;">
-                  <div class="field">
-                    <label for="announcementTitleInput">Judul Pengumuman</label>
-                    <input id="announcementTitleInput" class="input" type="text" placeholder="Info Komunitas">
-                  </div>
-                  <div class="field">
-                    <label for="announcementMsgInput">Isi Pengumuman</label>
-                    <input id="announcementMsgInput" class="input" type="text" placeholder="Sesi Dengar Bersama dibuka...">
-                  </div>
-                </div>
-
-                <div class="form-actions">
-                  <button type="submit" id="saveUpdateBtn" class="btn btn-primary">Simpan &amp; Terbitkan</button>
-                  <button type="button" id="resetUpdateBtn" class="btn btn-danger">Reset Default</button>
-                </div>
-              </form>
-            </div>
-
-            <div id="relPanel-push" class="hidden">
-              <div class="card-sub" style="margin-bottom:14px;">
-                Notifikasi dikirim secara real-time melalui SSE (<span class="mono" id="sseClientsBadge">0 stream aktif</span>) dan cadangan polling sistem Android.
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                <h2 class="sl-box-title">Editor Rilis &amp; Siaran</h2>
               </div>
-              <form id="pushNotifForm">
-                <div class="grid-2" style="margin-bottom:0;gap:12px;">
+              <div class="seg-tabs" style="margin-bottom:0;" role="tablist" aria-label="Mode Rilis">
+                <button type="button" class="seg-btn active" data-reltab="apk">Rilis APK</button>
+                <button type="button" class="seg-btn" data-reltab="push">Siaran Push OS</button>
+              </div>
+            </div>
+
+            <div class="sl-box-body">
+              <div id="relPanel-apk">
+                <form id="updateForm">
+                  <div class="grid-2" style="margin-bottom:0;gap:12px;">
+                    <div class="field">
+                      <label for="latestVersionInput">Versi Terbaru (Semver)</label>
+                      <input id="latestVersionInput" class="input mono" type="text" placeholder="5.0.1" required>
+                    </div>
+                    <div class="field">
+                      <label for="latestBuildInput">Build Code</label>
+                      <input id="latestBuildInput" class="input mono" type="number" min="1" max="999999" placeholder="501" required>
+                    </div>
+                  </div>
+
                   <div class="field">
-                    <label for="notifTypeSelect">Kategori Notifikasi</label>
-                    <select id="notifTypeSelect" class="select">
-                      <option value="announcement">Pengumuman</option>
-                      <option value="update">Pembaruan APK</option>
-                      <option value="info">Informasi</option>
-                    </select>
+                    <label for="apkUrlInput">URL Unduhan APK</label>
+                    <input id="apkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys-v5.0.1.apk">
+                  </div>
+
+                  <div class="field">
+                    <label for="updateTitleInput">Judul Dialog Update</label>
+                    <input id="updateTitleInput" class="input" type="text" placeholder="Archys Music 5.0.1 Tersedia">
+                  </div>
+
+                  <div class="field">
+                    <label for="updateMessageInput">Catatan Rilis</label>
+                    <textarea id="updateMessageInput" class="textarea" placeholder="Perbaikan playback latar belakang, Obrolan Umum baru, dan penyempurnaan tema..."></textarea>
+                  </div>
+
+                  <label class="sl-switch-row" for="forceUpdateInput">
+                    <div class="sl-switch-copy">
+                      <span>Wajib Update (Force Update)</span>
+                      <small>Dialog tidak dapat ditutup sampai pengguna memperbarui APK</small>
+                    </div>
+                    <div class="sl-toggle">
+                      <input id="forceUpdateInput" type="checkbox">
+                      <span class="sl-toggle-track" aria-hidden="true"></span>
+                    </div>
+                  </label>
+
+                  <label class="sl-switch-row" for="announcementEnabledInput">
+                    <div class="sl-switch-copy">
+                      <span>Aktifkan Banner Pengumuman Live</span>
+                      <small>Tampilkan info instan di beranda APK tanpa memaksa ganti versi</small>
+                    </div>
+                    <div class="sl-toggle">
+                      <input id="announcementEnabledInput" type="checkbox">
+                      <span class="sl-toggle-track" aria-hidden="true"></span>
+                    </div>
+                  </label>
+
+                  <div class="grid-2" style="margin-bottom:0;gap:12px;">
+                    <div class="field">
+                      <label for="announcementTitleInput">Judul Pengumuman</label>
+                      <input id="announcementTitleInput" class="input" type="text" placeholder="Info Komunitas">
+                    </div>
+                    <div class="field">
+                      <label for="announcementMsgInput">Isi Pengumuman</label>
+                      <input id="announcementMsgInput" class="input" type="text" placeholder="Sesi Dengar Bersama dibuka...">
+                    </div>
+                  </div>
+
+                  <div class="form-actions">
+                    <button type="submit" id="saveUpdateBtn" class="btn btn-primary">Simpan &amp; Terbitkan</button>
+                    <button type="button" id="resetUpdateBtn" class="btn btn-danger">Reset Default</button>
+                  </div>
+                </form>
+              </div>
+
+              <div id="relPanel-push" class="hidden">
+                <div style="font-size:12.5px;color:var(--sl-text-3);margin-bottom:14px;">
+                  Notifikasi dikirim real-time via SSE (<span class="mono" id="sseClientsBadge">0 stream aktif</span>) dan cadangan polling sistem Android.
+                </div>
+                <form id="pushNotifForm">
+                  <div class="grid-2" style="margin-bottom:0;gap:12px;">
+                    <div class="field">
+                      <label for="notifTypeSelect">Kategori Notifikasi</label>
+                      <select id="notifTypeSelect" class="select">
+                        <option value="announcement">Pengumuman</option>
+                        <option value="update">Pembaruan APK</option>
+                        <option value="info">Informasi</option>
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label for="notifVersionInput">Tag Versi (Opsional)</label>
+                      <input id="notifVersionInput" class="input mono" type="text" placeholder="5.0.1">
+                    </div>
                   </div>
                   <div class="field">
-                    <label for="notifVersionInput">Tag Versi (Opsional)</label>
-                    <input id="notifVersionInput" class="input mono" type="text" placeholder="5.0.1">
+                    <label for="notifTitleInput">Judul Notifikasi OS</label>
+                    <input id="notifTitleInput" class="input" type="text" placeholder="Contoh: Pembaruan Archys v5.0.1" required>
                   </div>
-                </div>
-                <div class="field">
-                  <label for="notifTitleInput">Judul Notifikasi OS</label>
-                  <input id="notifTitleInput" class="input" type="text" placeholder="Contoh: Pembaruan Archys v5.0.1" required>
-                </div>
-                <div class="field">
-                  <label for="notifBodyInput">Isi Pesan Notifikasi</label>
-                  <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan yang muncul di tray notifikasi Android..."></textarea>
-                </div>
-                <div class="field">
-                  <label for="notifApkUrlInput">URL Unduhan APK (Opsional)</label>
-                  <input id="notifApkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys.apk">
-                </div>
-                <div class="form-actions">
-                  <button type="submit" id="sendNotifBtn" class="btn btn-primary">Kirim Siaran Push</button>
-                </div>
-              </form>
+                  <div class="field">
+                    <label for="notifBodyInput">Isi Pesan Notifikasi</label>
+                    <textarea id="notifBodyInput" class="textarea" placeholder="Tulis pesan yang muncul di tray notifikasi Android..."></textarea>
+                  </div>
+                  <div class="field">
+                    <label for="notifApkUrlInput">URL Unduhan APK (Opsional)</label>
+                    <input id="notifApkUrlInput" class="input mono" type="url" placeholder="https://example.com/releases/archys.apk">
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" id="sendNotifBtn" class="btn btn-primary">Kirim Siaran Push</button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
 
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Pratinjau Perangkat Android</h2>
-                <p class="card-sub">Simulasi tray notifikasi OS, banner beranda, dan dialog update.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                    <line x1="12" y1="18" x2="12.01" y2="18"/>
+                  </svg>
+                  <h2 class="sl-box-title">Pratinjau Perangkat Android</h2>
+                </div>
+                <p class="sl-box-sub">Simulasi tray notifikasi OS, banner beranda, dan dialog update.</p>
               </div>
             </div>
 
-            <div class="device-frame">
-              <div class="device-statusbar">
-                <span>Archys Android</span>
-                <span>Simulasi Langsung</span>
-              </div>
+            <div class="sl-box-body">
+              <div class="device-frame">
+                <div class="device-statusbar">
+                  <span>Archys Android</span>
+                  <span>Simulasi Langsung</span>
+                </div>
 
-              <div class="os-notif-sim">
-                <div class="os-notif-app">Archys Music · Sekarang</div>
-                <div class="os-notif-title" id="previewOsNotifTitle">Pembaruan tersedia</div>
-                <div class="os-notif-body" id="previewOsNotifBody">Ketuk untuk membuka atau mengunduh versi terbaru.</div>
-              </div>
+                <div class="os-notif-sim">
+                  <div class="os-notif-app">Archys Music · Sekarang</div>
+                  <div class="os-notif-title" id="previewOsNotifTitle">Pembaruan tersedia</div>
+                  <div class="os-notif-body" id="previewOsNotifBody">Ketuk untuk membuka atau mengunduh versi terbaru.</div>
+                </div>
 
-              <div id="previewBannerBox" class="preview-banner hidden">
-                <div class="preview-banner-title" id="previewAnnouncementTitle">Pengumuman</div>
-                <div class="preview-banner-msg" id="previewAnnouncementMsg"></div>
-              </div>
+                <div id="previewBannerBox" class="preview-banner hidden">
+                  <div class="preview-banner-title" id="previewAnnouncementTitle">Pengumuman</div>
+                  <div class="preview-banner-msg" id="previewAnnouncementMsg"></div>
+                </div>
 
-              <div class="preview-modal">
-                <div class="preview-ver" id="previewVerBadge">v5.0.0 · Build 500</div>
-                <div class="preview-title" id="previewTitleText">Archys Music 5.0.0</div>
-                <div class="preview-body" id="previewBodyText">Belum ada catatan rilis.</div>
-                <div class="preview-url" id="previewUrlText">URL APK belum disetel</div>
-                <div class="form-actions">
-                  <span class="btn btn-primary btn-sm" style="pointer-events:none;" id="previewCtaBtn">Unduh APK</span>
-                  <span class="btn btn-sm hidden" style="pointer-events:none;" id="previewForceTag">Wajib Update</span>
+                <div class="preview-modal">
+                  <div class="preview-ver" id="previewVerBadge">v5.0.0 · Build 500</div>
+                  <div class="preview-title" id="previewTitleText">Archys Music 5.0.0</div>
+                  <div class="preview-body" id="previewBodyText">Belum ada catatan rilis.</div>
+                  <div class="preview-url" id="previewUrlText">URL APK belum disetel</div>
+                  <div class="form-actions">
+                    <span class="btn btn-primary btn-sm" style="pointer-events:none;" id="previewCtaBtn">Unduh APK</span>
+                    <span class="btn btn-sm hidden" style="pointer-events:none;" id="previewForceTag">Wajib Update</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        <div class="sl-card sl-card-pad">
-          <div class="card-head">
+        <div class="sl-card sl-box">
+          <div class="sl-box-head">
             <div>
-              <h2 class="card-title">Riwayat Siaran Notifikasi Push</h2>
-              <p class="card-sub">Seluruh pesan push sistem yang diterbitkan ke aplikasi Android.</p>
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <h2 class="sl-box-title">Riwayat Siaran Notifikasi Push</h2>
+              </div>
+              <p class="sl-box-sub">Seluruh pesan push sistem yang diterbitkan ke aplikasi Android.</p>
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
               <select id="notifFilterSelect" class="select compact-select" aria-label="Filter jenis notifikasi">
@@ -2084,7 +2451,9 @@
               <span class="sl-quiet-meta" id="notifCountBadge">0 notifikasi</span>
             </div>
           </div>
-          <div class="table-wrap" id="notifTableWrap"></div>
+          <div class="sl-box-body">
+            <div class="table-wrap" id="notifTableWrap"></div>
+          </div>
         </div>
       </section>
 
@@ -2101,64 +2470,78 @@
         </div>
 
         <section class="grid-2">
-          <div class="sl-card sl-card-pad">
-            <div class="card-head">
+          <div class="sl-card sl-box">
+            <div class="sl-box-head">
               <div>
-                <h2 class="card-title">Sorotan Obrolan Umum (Banner Tersemat)</h2>
-                <p class="card-sub">Tampil permanen di bagian paling atas Obrolan Umum APK.</p>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M12 17v5"/>
+                    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+                  </svg>
+                  <h2 class="sl-box-title">Sorotan Obrolan Umum (Banner Tersemat)</h2>
+                </div>
+                <p class="sl-box-sub">Tampil permanen di bagian paling atas Obrolan Umum APK.</p>
               </div>
               <span class="sl-quiet-meta" id="pinStatusBadge">Tidak ada sorotan</span>
             </div>
 
-            <form id="pinNoteForm">
-              <div class="field">
-                <label for="pinTitleInput">Judul Sorotan</label>
-                <input id="pinTitleInput" class="input" type="text" placeholder="Contoh: Sesi Dengar Malam Ini">
-              </div>
-              <div class="field">
-                <label for="pinTextInput">Isi Pesan Sorotan</label>
-                <textarea id="pinTextInput" class="textarea" placeholder="Tulis pesan penting untuk seluruh anggota komunitas..."></textarea>
-              </div>
-              <div class="form-actions">
-                <button type="submit" id="savePinBtn" class="btn btn-primary">Pasang Sorotan</button>
-                <button type="button" id="clearPinBtn" class="btn btn-danger">Lepas Sorotan</button>
-              </div>
-            </form>
+            <div class="sl-box-body">
+              <form id="pinNoteForm">
+                <div class="field">
+                  <label for="pinTitleInput">Judul Sorotan</label>
+                  <input id="pinTitleInput" class="input" type="text" placeholder="Contoh: Sesi Dengar Malam Ini">
+                </div>
+                <div class="field">
+                  <label for="pinTextInput">Isi Pesan Sorotan</label>
+                  <textarea id="pinTextInput" class="textarea" placeholder="Tulis pesan penting untuk seluruh anggota komunitas..."></textarea>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" id="savePinBtn" class="btn btn-primary">Pasang Sorotan</button>
+                  <button type="button" id="clearPinBtn" class="btn btn-danger">Lepas Sorotan</button>
+                </div>
+              </form>
+            </div>
           </div>
 
-          <div class="sl-card sl-card-pad" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;">
-            <div>
-              <div class="card-head">
-                <div>
-                  <h2 class="card-title">Pratinjau Sorotan &amp; Statistik</h2>
-                  <p class="card-sub">Tampilan langsung banner tersemat dan jumlah entitas aktif.</p>
+          <div class="sl-card sl-box" style="display:flex;flex-direction:column;">
+            <div class="sl-box-head">
+              <div>
+                <div class="sl-box-title-group">
+                  <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                  </svg>
+                  <h2 class="sl-box-title">Pratinjau Sorotan &amp; Statistik</h2>
                 </div>
-              </div>
-              <div id="pinLivePreviewBox" class="preview-banner">
-                <div class="preview-banner-title" id="pinLiveTitle">Belum ada sorotan aktif</div>
-                <div class="preview-banner-msg" id="pinLiveText">Pasang sorotan di sebelah kiri agar muncul sebagai pengumuman resmi di Obrolan Umum.</div>
+                <p class="sl-box-sub">Tampilan langsung banner tersemat dan entitas aktif.</p>
               </div>
             </div>
 
-            <div class="grid-3" style="margin-bottom:0;">
-              <div class="sl-card kpi-card">
-                <div class="kpi-k">Ruang Aktif</div>
-                <div class="kpi-v" id="commActiveRoomsNum">0</div>
+            <div class="sl-box-body" style="display:flex;flex-direction:column;justify-content:space-between;gap:16px;flex:1;">
+              <div id="pinLivePreviewBox" class="preview-banner" style="margin-bottom:0;">
+                <div class="preview-banner-title" id="pinLiveTitle">Belum ada sorotan aktif</div>
+                <div class="preview-banner-msg" id="pinLiveText">Pasang sorotan di sebelah kiri agar muncul sebagai pengumuman resmi di Obrolan Umum.</div>
               </div>
-              <div class="sl-card kpi-card">
-                <div class="kpi-k">Total Pesan</div>
-                <div class="kpi-v" id="commTotalChatNum">0</div>
-              </div>
-              <div class="sl-card kpi-card">
-                <div class="kpi-k">Laporan</div>
-                <div class="kpi-v" id="commReportsNum">0</div>
+
+              <div class="grid-3" style="margin-bottom:0;">
+                <div class="sl-card kpi-card">
+                  <div class="kpi-k">Ruang Aktif</div>
+                  <div class="kpi-v" id="commActiveRoomsNum">0</div>
+                </div>
+                <div class="sl-card kpi-card">
+                  <div class="kpi-k">Total Pesan</div>
+                  <div class="kpi-v" id="commTotalChatNum">0</div>
+                </div>
+                <div class="sl-card kpi-card">
+                  <div class="kpi-k">Laporan</div>
+                  <div class="kpi-v" id="commReportsNum">0</div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        <div class="sl-card sl-card-pad">
-          <div class="toolbar-row">
+        <div class="sl-card sl-box">
+          <div class="sl-box-head">
             <div class="seg-tabs" style="margin-bottom:0;" role="tablist" aria-label="Bagian Komunitas">
               <button type="button" class="seg-btn active" data-commtab="rooms">Ruang Aktif (<span id="roomsCountBadge">0</span>)</button>
               <button type="button" class="seg-btn" data-commtab="chat">Obrolan Umum (<span id="globalChatCountBadge">0</span>)</button>
@@ -2173,14 +2556,16 @@
             </div>
           </div>
 
-          <div id="commPanel-rooms">
-            <div class="table-wrap" id="roomsTableWrap"></div>
-          </div>
-          <div id="commPanel-chat" class="hidden">
-            <div class="table-wrap" id="globalChatTableWrap"></div>
-          </div>
-          <div id="commPanel-reports" class="hidden">
-            <div class="table-wrap" id="reportsTableWrap"></div>
+          <div class="sl-box-body">
+            <div id="commPanel-rooms">
+              <div class="table-wrap" id="roomsTableWrap"></div>
+            </div>
+            <div id="commPanel-chat" class="hidden">
+              <div class="table-wrap" id="globalChatTableWrap"></div>
+            </div>
+            <div id="commPanel-reports" class="hidden">
+              <div class="table-wrap" id="reportsTableWrap"></div>
+            </div>
           </div>
         </div>
       </section>
@@ -2201,41 +2586,59 @@
           </div>
         </div>
 
-        <div class="sl-card sl-card-pad" style="margin-bottom:16px;">
-          <div class="card-head">
+        <div class="sl-card sl-box" style="margin-bottom:16px;">
+          <div class="sl-box-head">
             <div>
-              <h2 class="card-title">Kesehatan Store JSON &amp; Cadangan (.bak)</h2>
-              <p class="card-sub" id="dbDataDirLine">Direktori penyimpanan VPS</p>
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                  <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                  <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+                </svg>
+                <h2 class="sl-box-title">Kesehatan Store JSON &amp; Cadangan (.bak)</h2>
+              </div>
+              <p class="sl-box-sub" id="dbDataDirLine">Direktori penyimpanan VPS</p>
             </div>
             <span class="sl-quiet-meta" id="dbStorageTotalBadge">0 KB total</span>
           </div>
-          <div class="table-wrap" id="dbHealthTableWrap"></div>
+          <div class="sl-box-body">
+            <div class="table-wrap" id="dbHealthTableWrap"></div>
+          </div>
         </div>
 
-        <div class="sl-card sl-card-pad">
-          <div class="card-head">
+        <div class="sl-card sl-box">
+          <div class="sl-box-head">
             <div>
-              <h2 class="card-title">Direktori Pengguna Cloud Sync</h2>
-              <p class="card-sub">Pencarian dan pengurutan akun berdasarkan aktivitas dan pustaka.</p>
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                  <circle cx="8.5" cy="7" r="4"/>
+                  <polyline points="17 11 19 13 23 9"/>
+                </svg>
+                <h2 class="sl-box-title">Direktori Pengguna Cloud Sync</h2>
+              </div>
+              <p class="sl-box-sub">Pencarian dan pengurutan akun berdasarkan aktivitas dan pustaka.</p>
             </div>
             <span class="sl-quiet-meta" id="usersCountBadge">0 pengguna</span>
           </div>
-          <div class="toolbar-row">
-            <div class="sl-search" style="width:20rem;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="m20 20-3.5-3.5"></path>
-              </svg>
-              <input id="userSearchInput" type="search" placeholder="Cari nama, @username, atau email...">
+          <div class="sl-box-body">
+            <div class="toolbar-row">
+              <div class="sl-search" style="width:20rem;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.5-3.5"></path>
+                </svg>
+                <input id="userSearchInput" type="search" placeholder="Cari nama, @username, atau email...">
+              </div>
+              <select id="userSortSelect" class="select compact-select" aria-label="Urutkan pengguna">
+                <option value="lastLogin">Urutkan: Login Terakhir</option>
+                <option value="liked">Urutkan: Lagu Disukai Terbanyak</option>
+                <option value="playlists">Urutkan: Playlist Terbanyak</option>
+                <option value="name">Urutkan: Nama A–Z</option>
+              </select>
             </div>
-            <select id="userSortSelect" class="select compact-select" aria-label="Urutkan pengguna">
-              <option value="lastLogin">Urutkan: Login Terakhir</option>
-              <option value="liked">Urutkan: Lagu Disukai Terbanyak</option>
-              <option value="playlists">Urutkan: Playlist Terbanyak</option>
-              <option value="name">Urutkan: Nama A–Z</option>
-            </select>
+            <div class="table-wrap" id="usersTableWrap"></div>
           </div>
-          <div class="table-wrap" id="usersTableWrap"></div>
         </div>
       </section>
 
@@ -2253,79 +2656,104 @@
 
         <div class="grid-3" id="diagChecksWrap">
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Latensi Health Check</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Latensi Health Check</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="diagLatencyValue" style="font-size:15px;">Belum diuji</div>
           </div>
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Mode Autentikasi API</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Mode Autentikasi API</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="diagApiAuthState" style="font-size:15px;">-</div>
           </div>
           <div class="sl-card kpi-card">
-            <div class="kpi-k">Google OAuth &amp; Docs</div>
+            <div class="kpi-top">
+              <div class="kpi-k">Google OAuth &amp; Docs</div>
+              <svg class="kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+            </div>
             <div class="kpi-v" id="diagOAuthDocsState" style="font-size:15px;">-</div>
           </div>
         </div>
 
-        <div class="sl-card sl-card-pad" style="margin-bottom:16px;">
-          <div class="card-head" style="margin-bottom:10px;">
+        <div class="sl-card sl-box" style="margin-bottom:16px;">
+          <div class="sl-box-head">
             <div>
-              <h2 class="card-title">URL Callback Google OAuth VPS</h2>
-              <p class="card-sub">Daftarkan URL ini di Authorized Redirect URIs Google Cloud Console.</p>
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                </svg>
+                <h2 class="sl-box-title">URL Callback Google OAuth VPS</h2>
+              </div>
+              <p class="sl-box-sub">Daftarkan URL ini di Authorized Redirect URIs Google Cloud Console.</p>
             </div>
             <button type="button" id="diagCopyCallbackBtn" class="sl-copy-btn" aria-label="Salin URL Callback" title="Salin URL Callback">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
                 <rect x="9" y="9" width="13" height="13" rx="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
             </button>
           </div>
-          <div class="mono" id="diagCallbackUrl" style="font-size:13px;color:var(--sl-accent-2);overflow-wrap:anywhere;">-</div>
+          <div class="sl-box-body">
+            <div class="mono" id="diagCallbackUrl" style="font-size:13px;color:var(--sl-accent-2);overflow-wrap:anywhere;">-</div>
+          </div>
         </div>
 
-        <div class="sl-card sl-card-pad">
-          <div class="card-head">
+        <div class="sl-card sl-box">
+          <div class="sl-box-head">
             <div>
-              <h2 class="card-title">Endpoint REST Terdaftar</h2>
-              <p class="card-sub">Daftar live seluruh route backend untuk audit integrasi klien.</p>
+              <div class="sl-box-title-group">
+                <svg class="sl-box-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <polyline points="16 18 22 12 16 6"/>
+                  <polyline points="8 6 2 12 8 18"/>
+                </svg>
+                <h2 class="sl-box-title">Endpoint REST Terdaftar</h2>
+              </div>
+              <p class="sl-box-sub">Daftar live seluruh route backend untuk audit integrasi klien.</p>
             </div>
             <span class="sl-quiet-meta" id="routesCountBadge">0 endpoint</span>
           </div>
 
-          <div class="toolbar-row">
-            <div class="sl-search" style="width:20rem;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="m20 20-3.5-3.5"></path>
-              </svg>
-              <input id="routeSearchInput" type="search" placeholder="Cari path atau deskripsi endpoint...">
+          <div class="sl-box-body">
+            <div class="toolbar-row">
+              <div class="sl-search" style="width:20rem;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.5-3.5"></path>
+                </svg>
+                <input id="routeSearchInput" type="search" placeholder="Cari path atau deskripsi endpoint...">
+              </div>
+              <select id="routeMethodFilter" class="select compact-select" aria-label="Filter metode HTTP">
+                <option value="ALL">Semua Metode</option>
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="PATCH">PATCH</option>
+                <option value="DELETE">DELETE</option>
+              </select>
             </div>
-            <select id="routeMethodFilter" class="select compact-select" aria-label="Filter metode HTTP">
-              <option value="ALL">Semua Metode</option>
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-              <option value="PATCH">PATCH</option>
-              <option value="DELETE">DELETE</option>
-            </select>
-          </div>
 
-          <div class="table-wrap" id="routesTableWrap"></div>
+            <div class="table-wrap" id="routesTableWrap"></div>
+          </div>
         </div>
       </section>
     </main>
 
     <footer class="sl-footer">
-      Archys Music Operations Console · <a href="/docs" target="_blank" rel="noopener noreferrer" class="sl-link-btn">API Docs</a>
+      <span>Archys Music Operations Console</span>
+      <span aria-hidden="true">·</span>
+      <a href="/docs" target="_blank" rel="noopener noreferrer" class="sl-link-btn">API Docs</a>
     </footer>
-
-    <!-- Mobile Bottom Tabbar -->
-    <nav class="bottom-tabbar" aria-label="Navigasi Bawah Admin">
-      <button type="button" class="bottom-tab-btn active" data-page="overview">Ikhtisar</button>
-      <button type="button" class="bottom-tab-btn" data-page="releases">Rilis</button>
-      <button type="button" class="bottom-tab-btn" data-page="community">Komunitas</button>
-      <button type="button" class="bottom-tab-btn" data-page="data">Data</button>
-      <button type="button" class="bottom-tab-btn" data-page="diagnostics">Diagnostik</button>
-    </nav>
   </div>
 
   <script src="/dashboard.js"></script>
