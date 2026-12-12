@@ -1,116 +1,175 @@
 (() => {
   'use strict';
 
+  const byId = (id) => document.getElementById(id);
+
   const els = {
-    gateView: document.getElementById('gateView'),
-    dashboardView: document.getElementById('dashboardView'),
-    nodeSubtitle: document.getElementById('nodeSubtitle'),
-    gateConfigWarn: document.getElementById('gateConfigWarn'),
-    gateError: document.getElementById('gateError'),
-    loginForm: document.getElementById('loginForm'),
-    passcodeInput: document.getElementById('passcodeInput'),
-    togglePassBtn: document.getElementById('togglePassBtn'),
-    loginSubmitBtn: document.getElementById('loginSubmitBtn'),
-    serverMetaLine: document.getElementById('serverMetaLine'),
-    lastSyncText: document.getElementById('lastSyncText'),
-    refreshIntervalSelect: document.getElementById('refreshIntervalSelect'),
-    refreshBtn: document.getElementById('refreshBtn'),
-    logoutBtn: document.getElementById('logoutBtn'),
-    dashBanner: document.getElementById('dashBanner'),
+    gateView: byId('gateView'),
+    dashboardView: byId('dashboardView'),
+    gateNodeVersion: byId('gateNodeVersion'),
+    gateNodeRegion: byId('gateNodeRegion'),
+    gateNodeUptime: byId('gateNodeUptime'),
+    gateOAuthReady: byId('gateOAuthReady'),
+    gateConfigWarn: byId('gateConfigWarn'),
+    gateError: byId('gateError'),
+    loginForm: byId('loginForm'),
+    passcodeInput: byId('passcodeInput'),
+    togglePassBtn: byId('togglePassBtn'),
+    capsHint: byId('capsHint'),
+    loginSubmitBtn: byId('loginSubmitBtn'),
 
-    navClientsCount: document.getElementById('navClientsCount'),
-    navVersionTag: document.getElementById('navVersionTag'),
-    navNotifCount: document.getElementById('navNotifCount'),
-    navCommunityCount: document.getElementById('navCommunityCount'),
-    navUsersCount: document.getElementById('navUsersCount'),
+    topSyncBtn: byId('topSyncBtn'),
+    breadcrumbPage: byId('breadcrumbPage'),
+    serverMetaLine: byId('serverMetaLine'),
+    lastSyncText: byId('lastSyncText'),
+    refreshIntervalSelect: byId('refreshIntervalSelect'),
+    logoutBtn: byId('logoutBtn'),
+    dashBanner: byId('dashBanner'),
 
-    sseClientsOverviewBadge: document.getElementById('sseClientsOverviewBadge'),
-    kpiUptime: document.getElementById('kpiUptime'),
-    kpiNodeRuntime: document.getElementById('kpiNodeRuntime'),
-    kpiMemory: document.getElementById('kpiMemory'),
-    kpiRegionAuth: document.getElementById('kpiRegionAuth'),
-    kpiCache: document.getElementById('kpiCache'),
-    kpiCacheSub: document.getElementById('kpiCacheSub'),
-    kpiClients: document.getElementById('kpiClients'),
-    kpiClientsSub: document.getElementById('kpiClientsSub'),
-    kpiUsers: document.getElementById('kpiUsers'),
-    kpiOAuthState: document.getElementById('kpiOAuthState'),
-    kpiRooms: document.getElementById('kpiRooms'),
-    kpiRoomsSub: document.getElementById('kpiRoomsSub'),
-    versionChips: document.getElementById('versionChips'),
-    iconChips: document.getElementById('iconChips'),
-    quickFlushCacheBtn: document.getElementById('quickFlushCacheBtn'),
-    quickSyncDiskBtn: document.getElementById('quickSyncDiskBtn'),
-    quickExportDbBtn: document.getElementById('quickExportDbBtn'),
+    sseOverviewMeta: byId('sseOverviewMeta'),
+    runtimeArchLabel: byId('runtimeArchLabel'),
+    memGaugeCircle: byId('memGaugeCircle'),
+    memGaugePct: byId('memGaugePct'),
+    memHeapLabel: byId('memHeapLabel'),
+    memHeapBar: byId('memHeapBar'),
+    memRssLabel: byId('memRssLabel'),
+    memRssBar: byId('memRssBar'),
+    cacheBarLabel: byId('cacheBarLabel'),
+    cacheBarFill: byId('cacheBarFill'),
+    sparkMeta: byId('sparkMeta'),
+    sparkAreaPath: byId('sparkAreaPath'),
+    sparkLinePath: byId('sparkLinePath'),
+    activityFeedWrap: byId('activityFeedWrap'),
+    quickFlushCacheBtn: byId('quickFlushCacheBtn'),
+    quickSyncDiskBtn: byId('quickSyncDiskBtn'),
+    quickExportDbBtn: byId('quickExportDbBtn'),
 
-    updateSavedBadge: document.getElementById('updateSavedBadge'),
-    updateForm: document.getElementById('updateForm'),
-    latestVersionInput: document.getElementById('latestVersionInput'),
-    latestBuildInput: document.getElementById('latestBuildInput'),
-    apkUrlInput: document.getElementById('apkUrlInput'),
-    updateTitleInput: document.getElementById('updateTitleInput'),
-    updateMessageInput: document.getElementById('updateMessageInput'),
-    forceUpdateInput: document.getElementById('forceUpdateInput'),
-    announcementEnabledInput: document.getElementById('announcementEnabledInput'),
-    announcementTitleInput: document.getElementById('announcementTitleInput'),
-    announcementMsgInput: document.getElementById('announcementMsgInput'),
-    saveUpdateBtn: document.getElementById('saveUpdateBtn'),
-    resetUpdateBtn: document.getElementById('resetUpdateBtn'),
-    previewBannerBox: document.getElementById('previewBannerBox'),
-    previewAnnouncementTitle: document.getElementById('previewAnnouncementTitle'),
-    previewAnnouncementMsg: document.getElementById('previewAnnouncementMsg'),
-    previewVerBadge: document.getElementById('previewVerBadge'),
-    previewTitleText: document.getElementById('previewTitleText'),
-    previewBodyText: document.getElementById('previewBodyText'),
-    previewUrlText: document.getElementById('previewUrlText'),
-    previewCtaBtn: document.getElementById('previewCtaBtn'),
-    previewForceTag: document.getElementById('previewForceTag'),
+    kpiUptime: byId('kpiUptime'),
+    kpiUptimeSub: byId('kpiUptimeSub'),
+    kpiClients: byId('kpiClients'),
+    kpiClientsSub: byId('kpiClientsSub'),
+    kpiUsers: byId('kpiUsers'),
+    kpiOAuthState: byId('kpiOAuthState'),
+    kpiRooms: byId('kpiRooms'),
+    kpiRoomsSub: byId('kpiRoomsSub'),
+    versionBarsWrap: byId('versionBarsWrap'),
+    iconBarsWrap: byId('iconBarsWrap'),
 
-    sseClientsBadge: document.getElementById('sseClientsBadge'),
-    pushNotifForm: document.getElementById('pushNotifForm'),
-    notifTypeSelect: document.getElementById('notifTypeSelect'),
-    notifVersionInput: document.getElementById('notifVersionInput'),
-    notifTitleInput: document.getElementById('notifTitleInput'),
-    notifBodyInput: document.getElementById('notifBodyInput'),
-    notifApkUrlInput: document.getElementById('notifApkUrlInput'),
-    sendNotifBtn: document.getElementById('sendNotifBtn'),
-    notifCountBadge: document.getElementById('notifCountBadge'),
-    notifTableWrap: document.getElementById('notifTableWrap'),
+    updateSavedMeta: byId('updateSavedMeta'),
+    relPanelApk: byId('relPanel-apk'),
+    relPanelPush: byId('relPanel-push'),
+    updateForm: byId('updateForm'),
+    latestVersionInput: byId('latestVersionInput'),
+    latestBuildInput: byId('latestBuildInput'),
+    apkUrlInput: byId('apkUrlInput'),
+    updateTitleInput: byId('updateTitleInput'),
+    updateMessageInput: byId('updateMessageInput'),
+    forceUpdateInput: byId('forceUpdateInput'),
+    announcementEnabledInput: byId('announcementEnabledInput'),
+    announcementTitleInput: byId('announcementTitleInput'),
+    announcementMsgInput: byId('announcementMsgInput'),
+    saveUpdateBtn: byId('saveUpdateBtn'),
+    resetUpdateBtn: byId('resetUpdateBtn'),
 
-    cleanupRoomsBtn: document.getElementById('cleanupRoomsBtn'),
-    roomsCountBadge: document.getElementById('roomsCountBadge'),
-    roomsTableWrap: document.getElementById('roomsTableWrap'),
-    pinStatusBadge: document.getElementById('pinStatusBadge'),
-    pinNoteForm: document.getElementById('pinNoteForm'),
-    pinTitleInput: document.getElementById('pinTitleInput'),
-    pinTextInput: document.getElementById('pinTextInput'),
-    savePinBtn: document.getElementById('savePinBtn'),
-    clearPinBtn: document.getElementById('clearPinBtn'),
-    reportsCountBadge: document.getElementById('reportsCountBadge'),
-    reportsTableWrap: document.getElementById('reportsTableWrap'),
-    globalChatCountBadge: document.getElementById('globalChatCountBadge'),
-    globalChatTableWrap: document.getElementById('globalChatTableWrap'),
+    sseClientsBadge: byId('sseClientsBadge'),
+    pushNotifForm: byId('pushNotifForm'),
+    notifTypeSelect: byId('notifTypeSelect'),
+    notifVersionInput: byId('notifVersionInput'),
+    notifTitleInput: byId('notifTitleInput'),
+    notifBodyInput: byId('notifBodyInput'),
+    notifApkUrlInput: byId('notifApkUrlInput'),
+    sendNotifBtn: byId('sendNotifBtn'),
+    previewOsNotifTitle: byId('previewOsNotifTitle'),
+    previewOsNotifBody: byId('previewOsNotifBody'),
+    previewBannerBox: byId('previewBannerBox'),
+    previewAnnouncementTitle: byId('previewAnnouncementTitle'),
+    previewAnnouncementMsg: byId('previewAnnouncementMsg'),
+    previewVerBadge: byId('previewVerBadge'),
+    previewTitleText: byId('previewTitleText'),
+    previewBodyText: byId('previewBodyText'),
+    previewUrlText: byId('previewUrlText'),
+    previewCtaBtn: byId('previewCtaBtn'),
+    previewForceTag: byId('previewForceTag'),
+    notifFilterSelect: byId('notifFilterSelect'),
+    notifCountBadge: byId('notifCountBadge'),
+    notifTableWrap: byId('notifTableWrap'),
 
-    dbDataDirLine: document.getElementById('dbDataDirLine'),
-    dbFlushCacheBtn: document.getElementById('dbFlushCacheBtn'),
-    dbSyncDiskBtn: document.getElementById('dbSyncDiskBtn'),
-    dbExportBtn: document.getElementById('dbExportBtn'),
-    dbHealthTableWrap: document.getElementById('dbHealthTableWrap'),
-    usersCountBadge: document.getElementById('usersCountBadge'),
-    userSearchInput: document.getElementById('userSearchInput'),
-    usersTableWrap: document.getElementById('usersTableWrap')
+    cleanupRoomsBtn: byId('cleanupRoomsBtn'),
+    pinStatusBadge: byId('pinStatusBadge'),
+    pinNoteForm: byId('pinNoteForm'),
+    pinTitleInput: byId('pinTitleInput'),
+    pinTextInput: byId('pinTextInput'),
+    savePinBtn: byId('savePinBtn'),
+    clearPinBtn: byId('clearPinBtn'),
+    pinLiveTitle: byId('pinLiveTitle'),
+    pinLiveText: byId('pinLiveText'),
+    commActiveRoomsNum: byId('commActiveRoomsNum'),
+    commTotalChatNum: byId('commTotalChatNum'),
+    commReportsNum: byId('commReportsNum'),
+    commPanelRooms: byId('commPanel-rooms'),
+    commPanelChat: byId('commPanel-chat'),
+    commPanelReports: byId('commPanel-reports'),
+    roomsCountBadge: byId('roomsCountBadge'),
+    globalChatCountBadge: byId('globalChatCountBadge'),
+    reportsCountBadge: byId('reportsCountBadge'),
+    commSearchInput: byId('commSearchInput'),
+    roomsTableWrap: byId('roomsTableWrap'),
+    globalChatTableWrap: byId('globalChatTableWrap'),
+    reportsTableWrap: byId('reportsTableWrap'),
+
+    dbFlushCacheBtn: byId('dbFlushCacheBtn'),
+    dbSyncDiskBtn: byId('dbSyncDiskBtn'),
+    dbExportBtn: byId('dbExportBtn'),
+    dbDataDirLine: byId('dbDataDirLine'),
+    dbStorageTotalBadge: byId('dbStorageTotalBadge'),
+    dbHealthTableWrap: byId('dbHealthTableWrap'),
+    usersCountBadge: byId('usersCountBadge'),
+    userSearchInput: byId('userSearchInput'),
+    userSortSelect: byId('userSortSelect'),
+    usersTableWrap: byId('usersTableWrap'),
+
+    diagTestLatencyBtn: byId('diagTestLatencyBtn'),
+    diagLatencyValue: byId('diagLatencyValue'),
+    diagApiAuthState: byId('diagApiAuthState'),
+    diagOAuthDocsState: byId('diagOAuthDocsState'),
+    diagCopyCallbackBtn: byId('diagCopyCallbackBtn'),
+    diagCallbackUrl: byId('diagCallbackUrl'),
+    routesCountBadge: byId('routesCountBadge'),
+    routeSearchInput: byId('routeSearchInput'),
+    routeMethodFilter: byId('routeMethodFilter'),
+    routesTableWrap: byId('routesTableWrap')
   };
 
-  const tabButtons = Array.from(document.querySelectorAll('.nav-tab[data-tab]'));
-  const tabPanels = Array.from(document.querySelectorAll('.tab-panel'));
+  const PAGE_TITLES = {
+    overview: 'Ikhtisar Sistem',
+    releases: 'Rilis APK & Push OS',
+    community: 'Komunitas & Moderasi',
+    data: 'Database & Pengguna',
+    diagnostics: 'Diagnostik & Endpoint REST'
+  };
 
-  // Security: passcode held exclusively in ephemeral memory, never localStorage/sessionStorage.
+  const topNavBtns = Array.from(document.querySelectorAll('.topnav-link[data-page]'));
+  const bottomNavBtns = Array.from(document.querySelectorAll('.bottom-tab-btn[data-page]'));
+  const pageViews = Array.from(document.querySelectorAll('.page-view'));
+  const releaseTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-reltab]'));
+  const communityTabBtns = Array.from(document.querySelectorAll('.seg-btn[data-commtab]'));
+
+  // Ephemeral credential in memory only (never stored in Web Storage or Cookies).
   let adminPasscode = '';
   let pollTimer = null;
   let formHydrated = false;
   let pinHydrated = false;
+  let activePage = 'overview';
+  let activeReleaseTab = 'apk';
+  let activeCommunityTab = 'rooms';
+
+  let latestOverview = null;
+  let cachedNotifications = [];
   let cachedUsers = [];
-  let activeTab = 'overview';
+  let cachedRoutes = [];
+  let routesLoaded = false;
+  let nodeInfoSnapshot = null;
+  const telemetryHistory = [];
 
   function safeHttpUrl(raw) {
     const val = String(raw || '').trim();
@@ -153,6 +212,7 @@
   }
 
   function showNotice(el, message, kind) {
+    if (!el) return;
     if (!message) {
       el.classList.add('hidden');
       el.textContent = '';
@@ -163,6 +223,7 @@
   }
 
   function clearNode(node) {
+    if (!node) return;
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
@@ -174,20 +235,32 @@
     return td;
   }
 
-  function buildEmptyState(text) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = text;
-    return empty;
+  function buildEmptyState(text, actionLabel, onAction) {
+    const box = document.createElement('div');
+    box.className = 'empty-state';
+    const msg = document.createElement('div');
+    msg.textContent = text;
+    box.appendChild(msg);
+    if (actionLabel && typeof onAction === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-sm';
+      btn.style.marginTop = '12px';
+      btn.textContent = actionLabel;
+      btn.addEventListener('click', onAction);
+      box.appendChild(btn);
+    }
+    return box;
   }
 
-  function buildTableShell(headers) {
+  function buildTableShell(headers, numericIndices = []) {
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    headers.forEach((h) => {
+    headers.forEach((h, idx) => {
       const th = document.createElement('th');
       th.textContent = h;
+      if (numericIndices.includes(idx)) th.style.textAlign = 'right';
       headRow.appendChild(th);
     });
     thead.appendChild(headRow);
@@ -197,413 +270,250 @@
     return { table, tbody };
   }
 
-  function switchTab(nextTab) {
-    activeTab = nextTab;
-    tabButtons.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === nextTab);
+  function switchPage(nextPage, syncHash = true) {
+    if (!PAGE_TITLES[nextPage]) nextPage = 'overview';
+    activePage = nextPage;
+    if (syncHash && window.location.hash !== `#${nextPage}`) {
+      try {
+        window.history.replaceState(null, '', `#${nextPage}`);
+      } catch {
+        // ignore hash restriction
+      }
+    }
+    els.breadcrumbPage.textContent = PAGE_TITLES[nextPage];
+
+    topNavBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.page === nextPage);
     });
-    tabPanels.forEach((panel) => {
-      panel.classList.toggle('hidden', panel.id !== `tab-${nextTab}`);
+    bottomNavBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.page === nextPage);
     });
+    pageViews.forEach((sec) => {
+      sec.classList.toggle('hidden', sec.id !== `page-${nextPage}`);
+    });
+
+    if (nextPage === 'diagnostics' && adminPasscode && !routesLoaded) {
+      loadRoutesInspector();
+    }
   }
 
-  tabButtons.forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  function switchReleaseTab(nextTab) {
+    activeReleaseTab = nextTab === 'push' ? 'push' : 'apk';
+    releaseTabBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.reltab === activeReleaseTab);
+    });
+    els.relPanelApk.classList.toggle('hidden', activeReleaseTab !== 'apk');
+    els.relPanelPush.classList.toggle('hidden', activeReleaseTab !== 'push');
+  }
+
+  function switchCommunityTab(nextTab) {
+    activeCommunityTab = ['rooms', 'chat', 'reports'].includes(nextTab) ? nextTab : 'rooms';
+    communityTabBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.commtab === activeCommunityTab);
+    });
+    els.commPanelRooms.classList.toggle('hidden', activeCommunityTab !== 'rooms');
+    els.commPanelChat.classList.toggle('hidden', activeCommunityTab !== 'chat');
+    els.commPanelReports.classList.toggle('hidden', activeCommunityTab !== 'reports');
+  }
+
+  topNavBtns.forEach((btn) => {
+    btn.addEventListener('click', () => switchPage(btn.dataset.page));
+  });
+  bottomNavBtns.forEach((btn) => {
+    btn.addEventListener('click', () => switchPage(btn.dataset.page));
+  });
+  document.querySelectorAll('[data-page-link]').forEach((a) => {
+    a.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      switchPage(a.dataset.pageLink);
+    });
+  });
+  releaseTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => switchReleaseTab(btn.dataset.reltab));
+  });
+  communityTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => switchCommunityTab(btn.dataset.commtab));
   });
 
-  function renderChipGroup(container, mapObj, emptyLabel) {
+  window.addEventListener('hashchange', () => {
+    const hash = window.location.hash.replace(/^#/, '');
+    if (PAGE_TITLES[hash]) switchPage(hash, false);
+  });
+
+  /* =========================================================
+     OVERVIEW TELEMETRY GAUGES, SPARKLINE & FEED
+     ========================================================= */
+  function renderMemoryAndCache(server) {
+    const heapUsed = Math.max(0, Number(server.memoryMb) || 0);
+    const heapTotal = Math.max(heapUsed, Number(server.heapTotalMb) || 1);
+    const rss = Math.max(heapUsed, Number(server.rssMb) || 0);
+    const heapPct = Math.min(100, Math.round((heapUsed / heapTotal) * 100));
+
+    const circumference = 389.56;
+    const offset = circumference - (circumference * heapPct) / 100;
+    els.memGaugeCircle.setAttribute('stroke-dashoffset', offset.toFixed(2));
+    els.memGaugePct.textContent = `${heapPct}%`;
+
+    els.memHeapLabel.textContent = `${heapUsed.toFixed(1)} / ${heapTotal.toFixed(1)} MB`;
+    els.memHeapBar.style.width = `${heapPct}%`;
+
+    const rssRatio = Math.min(100, Math.round((rss / Math.max(rss, 512)) * 100));
+    els.memRssLabel.textContent = `${rss.toFixed(1)} MB`;
+    els.memRssBar.style.width = `${rssRatio}%`;
+
+    const cache = server.cache || {};
+    const cSize = Number(cache.size) || 0;
+    const cMax = Math.max(1, Number(cache.maxEntries) || 500);
+    const cPct = Math.min(100, Math.round((cSize / cMax) * 100));
+    els.cacheBarLabel.textContent = `${cSize} / ${cMax} entri · Hit ${cache.hitRate || '0%'}`;
+    els.cacheBarFill.style.width = `${cPct}%`;
+  }
+
+  function pushTelemetrySample(server, clients) {
+    const heap = Number(server.memoryMb) || 0;
+    const active = Number(clients.active15m) || 0;
+    telemetryHistory.push({ heap, active, ts: Date.now() });
+    if (telemetryHistory.length > 24) telemetryHistory.shift();
+
+    if (telemetryHistory.length === 1) {
+      els.sparkMeta.textContent = `Sampel awal: ${heap.toFixed(1)} MB · ${active} klien aktif`;
+      els.sparkLinePath.setAttribute('d', 'M 0 28 L 600 28');
+      els.sparkAreaPath.setAttribute('d', 'M 0 28 L 600 28 L 600 44 L 0 44 Z');
+      return;
+    }
+
+    const heaps = telemetryHistory.map((p) => p.heap);
+    const minH = Math.max(0, Math.min(...heaps) - 2);
+    const maxH = Math.max(minH + 4, Math.max(...heaps) + 2);
+    const w = 600;
+    const h = 40;
+    const coords = telemetryHistory.map((p, idx) => {
+      const x = (idx / (telemetryHistory.length - 1)) * w;
+      const y = h - ((p.heap - minH) / (maxH - minH)) * 34 - 3;
+      return [Number(x.toFixed(1)), Number(y.toFixed(1))];
+    });
+
+    const lineD = coords.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt[0]} ${pt[1]}`).join(' ');
+    const areaD = `${lineD} L ${w} 44 L 0 44 Z`;
+    els.sparkLinePath.setAttribute('d', lineD);
+    els.sparkAreaPath.setAttribute('d', areaD);
+    els.sparkMeta.textContent = `${telemetryHistory.length} sampel sesi · Rentang ${minH.toFixed(1)}–${maxH.toFixed(1)} MB`;
+  }
+
+  function renderDistributionBars(container, mapObj, emptyMsg, isCyan) {
     clearNode(container);
-    const entries = Object.entries(mapObj || {});
+    const entries = Object.entries(mapObj || {}).sort((a, b) => Number(b[1]) - Number(a[1]));
     if (entries.length === 0) {
-      const span = document.createElement('span');
-      span.className = 'stat-chip';
-      span.textContent = emptyLabel;
-      container.appendChild(span);
+      container.appendChild(buildEmptyState(emptyMsg));
       return;
     }
-    entries
-      .sort((a, b) => Number(b[1]) - Number(a[1]))
-      .forEach(([key, count]) => {
-        const chip = document.createElement('span');
-        chip.className = 'stat-chip';
-        chip.textContent = `${key}: ${count}`;
-        container.appendChild(chip);
-      });
+    const total = entries.reduce((sum, [, count]) => sum + Math.max(0, Number(count) || 0), 0) || 1;
+    entries.slice(0, 8).forEach(([label, count]) => {
+      const num = Math.max(0, Number(count) || 0);
+      const pct = Math.round((num / total) * 100);
+
+      const item = document.createElement('div');
+      const head = document.createElement('div');
+      head.className = 'dist-item-head';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'mono';
+      nameSpan.textContent = label;
+      const valSpan = document.createElement('span');
+      valSpan.className = 'mono';
+      valSpan.style.color = '#a8b6c4';
+      valSpan.textContent = `${num} (${pct}%)`;
+      head.appendChild(nameSpan);
+      head.appendChild(valSpan);
+
+      const track = document.createElement('div');
+      track.className = 'bar-track';
+      const fill = document.createElement('div');
+      fill.className = isCyan ? 'bar-fill cyan' : 'bar-fill';
+      fill.style.width = `${pct}%`;
+      track.appendChild(fill);
+
+      item.appendChild(head);
+      item.appendChild(track);
+      container.appendChild(item);
+    });
   }
 
-  function renderRoomsTable(rooms) {
-    clearNode(els.roomsTableWrap);
-    const list = Array.isArray(rooms) ? rooms : [];
-    els.roomsCountBadge.textContent = `${list.length} ruang`;
+  function renderActivityFeed(data) {
+    clearNode(els.activityFeedWrap);
+    const events = [];
 
-    if (list.length === 0) {
-      els.roomsTableWrap.appendChild(buildEmptyState('Belum ada ruang Dengar Bersama yang aktif saat ini.'));
-      return;
-    }
-
-    const { table, tbody } = buildTableShell(['Kode', 'Ruang & Host', 'Anggota', 'Lagu & Antrean', 'Status', 'Update', 'Aksi']);
-    list.forEach((r) => {
-      const tr = document.createElement('tr');
-      appendCell(tr, r.roomCode || '-', 'mono');
-
-      const hostTd = document.createElement('td');
-      const rName = document.createElement('div');
-      rName.style.fontWeight = '700';
-      rName.textContent = r.name || `Ruang ${r.hostName || 'Host'}`;
-      const rHost = document.createElement('div');
-      rHost.style.fontSize = '11.5px';
-      rHost.style.color = '#a8b6c4';
-      rHost.textContent = r.hostUsername ? `${r.hostName || 'Host'} (@${r.hostUsername})` : (r.hostName || 'Host');
-      hostTd.appendChild(rName);
-      hostTd.appendChild(rHost);
-      tr.appendChild(hostTd);
-
-      const membersList = Array.isArray(r.members) ? r.members.join(', ') : '';
-      appendCell(tr, `${r.memberCount || 0} (${membersList || '-'})`);
-
-      const trackTd = document.createElement('td');
-      const tTitle = document.createElement('div');
-      tTitle.textContent = r.trackTitle
-        ? (r.trackArtist ? `${r.trackTitle} — ${r.trackArtist}` : r.trackTitle)
-        : 'Belum memilih lagu';
-      const tQueue = document.createElement('div');
-      tQueue.className = 'mono';
-      tQueue.style.fontSize = '11px';
-      tQueue.style.color = '#6c7a88';
-      tQueue.textContent = `${r.queueCount || 0} lagu di antrean · ${r.isPublic === false ? 'Privat' : 'Publik'}`;
-      trackTd.appendChild(tTitle);
-      trackTd.appendChild(tQueue);
-      tr.appendChild(trackTd);
-
-      const statusTd = document.createElement('td');
-      const tag = document.createElement('span');
-      tag.className = r.isPlaying ? 'tag live' : 'tag';
-      tag.textContent = r.isPlaying ? 'Memutar' : 'Dijeda';
-      statusTd.appendChild(tag);
-      tr.appendChild(statusTd);
-
-      appendCell(tr, formatTime(r.updatedAt), 'mono');
-
-      const actionTd = document.createElement('td');
-      const endBtn = document.createElement('button');
-      endBtn.type = 'button';
-      endBtn.className = 'btn btn-danger btn-sm';
-      endBtn.textContent = 'Akhiri Ruang';
-      endBtn.addEventListener('click', async () => {
-        endBtn.disabled = true;
-        try {
-          await adminFetch(`/api/admin/listen-together/${encodeURIComponent(r.roomCode)}/end`, { method: 'POST' });
-          showNotice(els.dashBanner, `Ruang ${r.roomCode} berhasil diakhiri.`, 'ok');
-          fetchOverview(false);
-        } catch (err) {
-          showNotice(els.dashBanner, `Gagal mengakhiri ruang: ${err.message}`, 'error');
-          endBtn.disabled = false;
-        }
+    const rooms = Array.isArray(data.listenTogether?.rooms) ? data.listenTogether.rooms : [];
+    rooms.slice(0, 3).forEach((r) => {
+      events.push({
+        ts: Number(r.updatedAt) || 0,
+        title: `Ruang ${r.roomCode}: ${r.name || r.hostName}`,
+        desc: r.trackTitle ? `Memutar ${r.trackTitle} · ${r.memberCount || 0} pendengar` : `${r.memberCount || 0} anggota terhubung`,
+        page: 'community'
       });
-      actionTd.appendChild(endBtn);
-      tr.appendChild(actionTd);
-
-      tbody.appendChild(tr);
     });
-    els.roomsTableWrap.appendChild(table);
-  }
 
-  function renderGlobalChatTable(messages) {
-    clearNode(els.globalChatTableWrap);
-    const list = Array.isArray(messages) ? messages : [];
-    els.globalChatCountBadge.textContent = `${list.length} pesan`;
-
-    if (list.length === 0) {
-      els.globalChatTableWrap.appendChild(buildEmptyState('Belum ada riwayat pesan di Obrolan Umum.'));
-      return;
-    }
-
-    const { table, tbody } = buildTableShell(['Pengirim', 'Jenis', 'Pesan / Lampiran', 'Reaksi', 'Waktu', 'Aksi']);
-    list.forEach((m) => {
-      const tr = document.createElement('tr');
-
-      const senderTd = document.createElement('td');
-      const sName = document.createElement('div');
-      sName.style.fontWeight = '700';
-      sName.textContent = m.senderName || 'Listener';
-      const sHandle = document.createElement('div');
-      sHandle.className = 'mono';
-      sHandle.style.fontSize = '11px';
-      sHandle.style.color = '#6c7a88';
-      sHandle.textContent = m.senderUsername ? `@${m.senderUsername}` : (m.senderId || '-');
-      senderTd.appendChild(sName);
-      senderTd.appendChild(sHandle);
-      tr.appendChild(senderTd);
-
-      const typeTd = document.createElement('td');
-      const tTag = document.createElement('span');
-      tTag.className = m.type === 'room_invite' ? 'tag live' : (m.type === 'track_share' ? 'tag cyan' : 'tag');
-      tTag.textContent = m.type === 'room_invite' ? 'Undangan' : (m.type === 'track_share' ? 'Lagu' : 'Teks');
-      typeTd.appendChild(tTag);
-      tr.appendChild(typeTd);
-
-      const bodyTd = document.createElement('td');
-      if (m.text) {
-        const msgTxt = document.createElement('div');
-        msgTxt.textContent = m.text;
-        bodyTd.appendChild(msgTxt);
-      }
-      if (m.roomInvite?.roomCode) {
-        const inv = document.createElement('div');
-        inv.className = 'mono';
-        inv.style.fontSize = '11px';
-        inv.style.color = '#34f5a4';
-        inv.textContent = `Ruang ${m.roomInvite.roomCode}: ${m.roomInvite.roomName || ''}`;
-        bodyTd.appendChild(inv);
-      }
-      if (m.track?.title) {
-        const trk = document.createElement('div');
-        trk.className = 'mono';
-        trk.style.fontSize = '11px';
-        trk.style.color = '#38bdf8';
-        trk.textContent = `Lagu: ${m.track.title}${m.track.artist ? ` — ${m.track.artist}` : ''}`;
-        bodyTd.appendChild(trk);
-      }
-      tr.appendChild(bodyTd);
-
-      const reactionEntries = Object.entries(m.reactions || {})
-        .filter(([, arr]) => Array.isArray(arr) && arr.length > 0)
-        .map(([emoji, arr]) => `${emoji} ${arr.length}`);
-      appendCell(tr, reactionEntries.length > 0 ? reactionEntries.join(' · ') : '-', 'mono');
-      appendCell(tr, formatTime(m.createdAt), 'mono');
-
-      const actionTd = document.createElement('td');
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-danger btn-sm';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', async () => {
-        delBtn.disabled = true;
-        try {
-          await adminFetch(`/api/admin/global-chat/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
-          showNotice(els.dashBanner, 'Pesan obrolan berhasil dihapus.', 'ok');
-          fetchOverview(false);
-        } catch (err) {
-          showNotice(els.dashBanner, `Gagal menghapus pesan: ${err.message}`, 'error');
-          delBtn.disabled = false;
-        }
+    const notifs = Array.isArray(data.notifications) ? data.notifications : [];
+    notifs.slice(0, 2).forEach((n) => {
+      events.push({
+        ts: Number(n.createdAt) || 0,
+        title: `Siaran Push (${n.type || 'info'}): ${n.title}`,
+        desc: n.body || 'Terkirim ke perangkat Android',
+        page: 'releases'
       });
-      actionTd.appendChild(delBtn);
-      tr.appendChild(actionTd);
-
-      tbody.appendChild(tr);
     });
-    els.globalChatTableWrap.appendChild(table);
-  }
 
-  function renderReportsTable(reports) {
-    clearNode(els.reportsTableWrap);
-    const list = Array.isArray(reports) ? reports : [];
-    els.reportsCountBadge.textContent = `${list.length} laporan`;
-
-    if (list.length === 0) {
-      els.reportsTableWrap.appendChild(buildEmptyState('Tidak ada laporan pelanggaran saat ini.'));
-      return;
-    }
-
-    const { table, tbody } = buildTableShell(['Alasan', 'Cuplikan Pesan', 'Waktu', 'Tindakan']);
-    list.forEach((rep) => {
-      const tr = document.createElement('tr');
-      appendCell(tr, rep.reason || 'Dilaporkan pengguna');
-      appendCell(tr, rep.messagePreview || rep.messageId || '-');
-      appendCell(tr, formatTime(rep.createdAt), 'mono');
-
-      const actTd = document.createElement('td');
-      const wrap = document.createElement('div');
-      wrap.style.display = 'flex';
-      wrap.style.gap = '6px';
-      wrap.style.flexWrap = 'wrap';
-
-      const ignoreBtn = document.createElement('button');
-      ignoreBtn.type = 'button';
-      ignoreBtn.className = 'btn btn-sm';
-      ignoreBtn.textContent = 'Abaikan';
-      ignoreBtn.addEventListener('click', async () => {
-        ignoreBtn.disabled = true;
-        try {
-          await adminFetch(`/api/admin/reports/${encodeURIComponent(rep.id)}/resolve`, {
-            method: 'POST',
-            body: JSON.stringify({ deleteMessage: false })
-          });
-          fetchOverview(false);
-        } catch (err) {
-          showNotice(els.dashBanner, `Gagal menutup laporan: ${err.message}`, 'error');
-          ignoreBtn.disabled = false;
-        }
+    const reports = Array.isArray(data.reports) ? data.reports : [];
+    reports.slice(0, 2).forEach((rep) => {
+      events.push({
+        ts: Number(rep.createdAt) || 0,
+        title: `Laporan Obrolan: ${rep.reason || 'Perlu peninjauan'}`,
+        desc: rep.messagePreview || rep.messageId || '-',
+        page: 'community'
       });
-
-      const delMsgBtn = document.createElement('button');
-      delMsgBtn.type = 'button';
-      delMsgBtn.className = 'btn btn-danger btn-sm';
-      delMsgBtn.textContent = 'Hapus Pesan';
-      delMsgBtn.addEventListener('click', async () => {
-        delMsgBtn.disabled = true;
-        try {
-          await adminFetch(`/api/admin/reports/${encodeURIComponent(rep.id)}/resolve`, {
-            method: 'POST',
-            body: JSON.stringify({ deleteMessage: true })
-          });
-          showNotice(els.dashBanner, 'Laporan diselesaikan dan pesan dihapus.', 'ok');
-          fetchOverview(false);
-        } catch (err) {
-          showNotice(els.dashBanner, `Gagal menghapus pesan: ${err.message}`, 'error');
-          delMsgBtn.disabled = false;
-        }
-      });
-
-      wrap.appendChild(ignoreBtn);
-      wrap.appendChild(delMsgBtn);
-      actTd.appendChild(wrap);
-      tr.appendChild(actTd);
-      tbody.appendChild(tr);
     });
-    els.reportsTableWrap.appendChild(table);
-  }
 
-  function renderDbHealthTable(database) {
-    clearNode(els.dbHealthTableWrap);
-    const db = database || {};
-    els.dbDataDirLine.textContent = `Direktori penyimpanan: ${db.dataDir || 'data/'}`;
-    const stores = Array.isArray(db.stores) ? db.stores : [];
-    if (stores.length === 0) {
-      els.dbHealthTableWrap.appendChild(buildEmptyState('Belum ada store database terdaftar.'));
-      return;
-    }
+    events.sort((a, b) => b.ts - a.ts);
+    const trimmed = events.slice(0, 5);
 
-    const { table, tbody } = buildTableShell(['Store', 'File JSON', 'Status Disk', 'Cadangan (.bak)', 'Rekaman', 'Ukuran', 'Pembaruan']);
-    stores.forEach((st) => {
-      const tr = document.createElement('tr');
-      appendCell(tr, st.name || '-', 'mono');
-      appendCell(tr, st.filename || '-', 'mono');
-
-      const diskTd = document.createElement('td');
-      const diskTag = document.createElement('span');
-      diskTag.className = st.exists ? 'tag live' : 'tag warn';
-      diskTag.textContent = st.exists ? 'Tersimpan' : 'Memori';
-      diskTd.appendChild(diskTag);
-      tr.appendChild(diskTd);
-
-      const bakTd = document.createElement('td');
-      const bakTag = document.createElement('span');
-      bakTag.className = st.backupExists ? 'tag cyan' : 'tag';
-      bakTag.textContent = st.backupExists ? 'Ada .bak' : 'Belum';
-      bakTd.appendChild(bakTag);
-      tr.appendChild(bakTd);
-
-      appendCell(tr, String(st.recordCount ?? 0), 'mono');
-      appendCell(tr, formatBytes(st.sizeBytes), 'mono');
-      appendCell(tr, formatTime(st.updatedAt), 'mono');
-      tbody.appendChild(tr);
-    });
-    els.dbHealthTableWrap.appendChild(table);
-  }
-
-  function renderUsersTable(users) {
-    clearNode(els.usersTableWrap);
-    const query = (els.userSearchInput.value || '').trim().toLowerCase();
-    const list = (Array.isArray(users) ? users : []).filter((u) => {
-      if (!query) return true;
-      return `${u.name || ''} ${u.username || ''} ${u.email || ''}`.toLowerCase().includes(query);
-    });
-    els.usersCountBadge.textContent = `${list.length} ditampilkan`;
-
-    if (list.length === 0) {
-      els.usersTableWrap.appendChild(
-        buildEmptyState(query ? 'Tidak ada pengguna yang cocok dengan pencarian.' : 'Belum ada pengguna Google yang tersinkronisasi.')
+    if (trimmed.length === 0) {
+      els.activityFeedWrap.appendChild(
+        buildEmptyState('Belum ada aktivitas ruang, siaran push, atau laporan baru.', 'Buat Siaran Push', () => {
+          switchPage('releases');
+          switchReleaseTab('push');
+        })
       );
       return;
     }
 
-    const { table, tbody } = buildTableShell(['Nama & Username', 'Email', 'Disukai', 'Playlist', 'Artis', 'Login Terakhir']);
-    list.forEach((u) => {
-      const tr = document.createElement('tr');
-      const displayLabel = u.username ? `${u.name || 'Listener'} (@${u.username})` : (u.name || 'Listener');
-      appendCell(tr, displayLabel);
-      appendCell(tr, u.email || '-', 'mono');
-      appendCell(tr, String(u.likedSongsCount ?? 0), 'mono');
-      appendCell(tr, String(u.playlistsCount ?? 0), 'mono');
-      appendCell(tr, String(u.followedArtistsCount ?? 0), 'mono');
-      appendCell(tr, formatTime(u.lastLoginAt), 'mono');
-      tbody.appendChild(tr);
+    trimmed.forEach((ev) => {
+      const row = document.createElement('div');
+      row.className = 'feed-row';
+      row.style.cursor = 'pointer';
+      row.addEventListener('click', () => switchPage(ev.page));
+
+      const left = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'feed-title';
+      title.textContent = ev.title;
+      const desc = document.createElement('div');
+      desc.className = 'feed-desc';
+      desc.textContent = ev.desc;
+      left.appendChild(title);
+      left.appendChild(desc);
+
+      const time = document.createElement('span');
+      time.className = 'feed-time';
+      time.textContent = formatTime(ev.ts);
+
+      row.appendChild(left);
+      row.appendChild(time);
+      els.activityFeedWrap.appendChild(row);
     });
-    els.usersTableWrap.appendChild(table);
   }
 
-  function renderNotificationsTable(items) {
-    clearNode(els.notifTableWrap);
-    const list = Array.isArray(items) ? items : [];
-    els.notifCountBadge.textContent = `${list.length} notifikasi`;
-    els.navNotifCount.textContent = String(list.length);
-
-    if (list.length === 0) {
-      els.notifTableWrap.appendChild(buildEmptyState('Belum ada notifikasi push yang dikirim.'));
-      return;
-    }
-
-    const { table, tbody } = buildTableShell(['Jenis', 'Judul & Pesan', 'Waktu', 'Aksi']);
-    list.forEach((n) => {
-      const tr = document.createElement('tr');
-
-      const typeTd = document.createElement('td');
-      const tag = document.createElement('span');
-      tag.className = n.type === 'update' ? 'tag live' : (n.type === 'announcement' ? 'tag cyan' : 'tag');
-      tag.textContent = n.type || 'info';
-      typeTd.appendChild(tag);
-      tr.appendChild(typeTd);
-
-      const contentTd = document.createElement('td');
-      const titleEl = document.createElement('div');
-      titleEl.style.fontWeight = '700';
-      titleEl.textContent = n.title || '-';
-      contentTd.appendChild(titleEl);
-      if (n.body) {
-        const bodyEl = document.createElement('div');
-        bodyEl.style.fontSize = '12px';
-        bodyEl.style.color = '#a8b6c4';
-        bodyEl.textContent = n.body;
-        contentTd.appendChild(bodyEl);
-      }
-      const safeApk = safeHttpUrl(n.apkUrl);
-      if (safeApk) {
-        const urlEl = document.createElement('div');
-        urlEl.className = 'mono';
-        urlEl.style.fontSize = '11px';
-        urlEl.style.color = '#38bdf8';
-        urlEl.textContent = safeApk;
-        contentTd.appendChild(urlEl);
-      }
-      tr.appendChild(contentTd);
-
-      appendCell(tr, formatTime(n.createdAt), 'mono');
-
-      const actionTd = document.createElement('td');
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'btn btn-danger btn-sm';
-      delBtn.textContent = 'Hapus';
-      delBtn.addEventListener('click', async () => {
-        delBtn.disabled = true;
-        try {
-          await adminFetch(`/api/admin/notifications/${encodeURIComponent(n.id)}`, { method: 'DELETE' });
-          fetchOverview(false);
-        } catch (err) {
-          showNotice(els.dashBanner, `Gagal menghapus notifikasi: ${err.message}`, 'error');
-          delBtn.disabled = false;
-        }
-      });
-      actionTd.appendChild(delBtn);
-      tr.appendChild(actionTd);
-
-      tbody.appendChild(tr);
-    });
-    els.notifTableWrap.appendChild(table);
-  }
-
+  /* =========================================================
+     RELEASES & PUSH NOTIFICATIONS
+     ========================================================= */
   function updatePreview() {
     const ver = (els.latestVersionInput.value || '5.0.0').trim();
     const build = (els.latestBuildInput.value || '500').trim();
@@ -621,6 +531,14 @@
     els.previewUrlText.textContent = url || 'URL APK belum disetel atau tidak valid';
     els.previewCtaBtn.textContent = url ? 'Unduh APK' : 'OK';
     els.previewForceTag.classList.toggle('hidden', !forced);
+
+    if (activeReleaseTab === 'push') {
+      els.previewOsNotifTitle.textContent = (els.notifTitleInput.value || '').trim() || `Pembaruan tersedia v${ver}`;
+      els.previewOsNotifBody.textContent = (els.notifBodyInput.value || '').trim() || 'Ketuk untuk melihat pembaruan di aplikasi Archys.';
+    } else {
+      els.previewOsNotifTitle.textContent = title;
+      els.previewOsNotifBody.textContent = msg || `Archys Music v${ver} (Build ${build}) siap diunduh.`;
+    }
 
     if (annOn && (annTitle || annMsg)) {
       els.previewBannerBox.classList.remove('hidden');
@@ -642,20 +560,91 @@
     els.announcementEnabledInput.checked = Boolean(cfg.announcementEnabled);
     els.announcementTitleInput.value = cfg.announcementTitle || '';
     els.announcementMsgInput.value = cfg.announcementMessage || '';
-    els.updateSavedBadge.textContent = cfg.updatedAt ? `Update: ${formatTime(cfg.updatedAt)}` : 'Default';
-    els.navVersionTag.textContent = cfg.latestVersion || '5.0';
+    els.updateSavedMeta.textContent = cfg.updatedAt ? `Terakhir diubah: ${formatTime(cfg.updatedAt)}` : 'Status: Default';
     updatePreview();
   }
 
+  function renderNotificationsTable(items) {
+    clearNode(els.notifTableWrap);
+    const filter = els.notifFilterSelect.value || 'all';
+    const rawList = Array.isArray(items) ? items : [];
+    const list = filter === 'all' ? rawList : rawList.filter((n) => n.type === filter);
+    els.notifCountBadge.textContent = `${list.length} dari ${rawList.length} notifikasi`;
+
+    if (list.length === 0) {
+      els.notifTableWrap.appendChild(buildEmptyState('Belum ada riwayat notifikasi untuk kategori ini.'));
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Kategori', 'Judul & Pesan', 'Tautan APK', 'Waktu', 'Aksi']);
+    list.forEach((n) => {
+      const tr = document.createElement('tr');
+
+      const typeTd = document.createElement('td');
+      const stateEl = document.createElement('span');
+      stateEl.className = n.type === 'update' ? 'state-label ok' : (n.type === 'announcement' ? 'state-label info' : 'state-label muted');
+      stateEl.textContent = n.type || 'info';
+      typeTd.appendChild(stateEl);
+      tr.appendChild(typeTd);
+
+      const contentTd = document.createElement('td');
+      const titleEl = document.createElement('div');
+      titleEl.style.fontWeight = '700';
+      titleEl.textContent = n.title || '-';
+      contentTd.appendChild(titleEl);
+      if (n.body) {
+        const bodyEl = document.createElement('div');
+        bodyEl.style.fontSize = '12px';
+        bodyEl.style.color = '#a8b6c4';
+        bodyEl.textContent = n.body;
+        contentTd.appendChild(bodyEl);
+      }
+      tr.appendChild(contentTd);
+
+      const safeApk = safeHttpUrl(n.apkUrl);
+      appendCell(tr, safeApk || '-', 'mono');
+      appendCell(tr, formatTime(n.createdAt), 'mono');
+
+      const actionTd = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'Hapus';
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/notifications/${encodeURIComponent(n.id)}`, { method: 'DELETE' });
+          showNotice(els.dashBanner, 'Notifikasi berhasil dihapus.', 'ok');
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal menghapus notifikasi: ${err.message}`, 'error');
+          delBtn.disabled = false;
+        }
+      });
+      actionTd.appendChild(delBtn);
+      tr.appendChild(actionTd);
+
+      tbody.appendChild(tr);
+    });
+    els.notifTableWrap.appendChild(table);
+  }
+
+  /* =========================================================
+     COMMUNITY & MODERATION
+     ========================================================= */
   function hydratePinnedNote(pinnedNote) {
     if (pinnedNote && pinnedNote.text) {
       els.pinStatusBadge.textContent = `Aktif · ${formatTime(pinnedNote.updatedAt)}`;
+      els.pinLiveTitle.textContent = pinnedNote.title || 'Sorotan Komunitas';
+      els.pinLiveText.textContent = pinnedNote.text;
       if (!pinHydrated) {
         els.pinTitleInput.value = pinnedNote.title || '';
         els.pinTextInput.value = pinnedNote.text || '';
       }
     } else {
-      els.pinStatusBadge.textContent = 'Tidak ada pin';
+      els.pinStatusBadge.textContent = 'Tidak ada sorotan';
+      els.pinLiveTitle.textContent = 'Belum ada sorotan aktif';
+      els.pinLiveText.textContent = 'Pasang sorotan agar muncul sebagai pengumuman resmi di Obrolan Umum.';
       if (!pinHydrated) {
         els.pinTitleInput.value = '';
         els.pinTextInput.value = '';
@@ -664,7 +653,419 @@
     pinHydrated = true;
   }
 
+  function renderRoomsTable(rooms) {
+    clearNode(els.roomsTableWrap);
+    const q = (els.commSearchInput.value || '').trim().toLowerCase();
+    const raw = Array.isArray(rooms) ? rooms : [];
+    const list = q
+      ? raw.filter((r) => `${r.roomCode} ${r.name} ${r.hostName} ${r.hostUsername} ${r.trackTitle}`.toLowerCase().includes(q))
+      : raw;
+    els.roomsCountBadge.textContent = String(raw.length);
+
+    if (list.length === 0) {
+      els.roomsTableWrap.appendChild(
+        buildEmptyState(q ? 'Tidak ada ruang yang cocok dengan kata kunci pencarian.' : 'Belum ada ruang Dengar Bersama yang aktif saat ini.')
+      );
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Kode', 'Ruang & Host', 'Pendengar', 'Lagu Sedang Diputar', 'Status', 'Pembaruan', 'Tindakan'], [2]);
+    list.forEach((r) => {
+      const tr = document.createElement('tr');
+      appendCell(tr, r.roomCode || '-', 'mono');
+
+      const hostTd = document.createElement('td');
+      const rName = document.createElement('div');
+      rName.style.fontWeight = '700';
+      rName.textContent = r.name || `Ruang ${r.hostName || 'Host'}`;
+      const rHost = document.createElement('div');
+      rHost.style.fontSize = '11.5px';
+      rHost.style.color = '#a8b6c4';
+      rHost.textContent = r.hostUsername ? `${r.hostName || 'Host'} · @${r.hostUsername}` : (r.hostName || 'Host');
+      hostTd.appendChild(rName);
+      hostTd.appendChild(rHost);
+      tr.appendChild(hostTd);
+
+      const mNames = Array.isArray(r.members) ? r.members.slice(0, 4).join(', ') : '';
+      const memTd = appendCell(tr, `${r.memberCount || 0}${mNames ? ` (${mNames})` : ''}`, 'num-cell');
+      memTd.style.textAlign = 'right';
+
+      const trackTd = document.createElement('td');
+      const tTitle = document.createElement('div');
+      tTitle.textContent = r.trackTitle
+        ? (r.trackArtist ? `${r.trackTitle} — ${r.trackArtist}` : r.trackTitle)
+        : 'Belum ada lagu';
+      const tQueue = document.createElement('div');
+      tQueue.className = 'mono';
+      tQueue.style.fontSize = '11px';
+      tQueue.style.color = '#6c7a88';
+      tQueue.textContent = `${r.queueCount || 0} antrean · ${r.isPublic === false ? 'Privat' : 'Publik'}`;
+      trackTd.appendChild(tTitle);
+      trackTd.appendChild(tQueue);
+      tr.appendChild(trackTd);
+
+      const stTd = document.createElement('td');
+      const stLbl = document.createElement('span');
+      stLbl.className = r.isPlaying ? 'state-label ok' : 'state-label muted';
+      stLbl.textContent = r.isPlaying ? 'Memutar' : 'Dijeda';
+      stTd.appendChild(stLbl);
+      tr.appendChild(stTd);
+
+      appendCell(tr, formatTime(r.updatedAt), 'mono');
+
+      const actTd = document.createElement('td');
+      const endBtn = document.createElement('button');
+      endBtn.type = 'button';
+      endBtn.className = 'btn btn-danger btn-sm';
+      endBtn.textContent = 'Akhiri';
+      endBtn.addEventListener('click', async () => {
+        endBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/listen-together/${encodeURIComponent(r.roomCode)}/end`, { method: 'POST' });
+          showNotice(els.dashBanner, `Ruang ${r.roomCode} berhasil diakhiri.`, 'ok');
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal mengakhiri ruang: ${err.message}`, 'error');
+          endBtn.disabled = false;
+        }
+      });
+      actTd.appendChild(endBtn);
+      tr.appendChild(actTd);
+
+      tbody.appendChild(tr);
+    });
+    els.roomsTableWrap.appendChild(table);
+  }
+
+  function renderGlobalChatTable(messages) {
+    clearNode(els.globalChatTableWrap);
+    const q = (els.commSearchInput.value || '').trim().toLowerCase();
+    const raw = Array.isArray(messages) ? messages : [];
+    const list = q
+      ? raw.filter((m) => `${m.senderName} ${m.senderUsername} ${m.text} ${m.track?.title || ''}`.toLowerCase().includes(q))
+      : raw;
+    els.globalChatCountBadge.textContent = String(raw.length);
+
+    if (list.length === 0) {
+      els.globalChatTableWrap.appendChild(
+        buildEmptyState(q ? 'Tidak ada pesan obrolan yang cocok dengan pencarian.' : 'Belum ada pesan di Obrolan Umum.')
+      );
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Pengirim', 'Tipe', 'Isi Pesan / Lampiran', 'Reaksi', 'Waktu', 'Aksi']);
+    list.forEach((m) => {
+      const tr = document.createElement('tr');
+
+      const sTd = document.createElement('td');
+      const sName = document.createElement('div');
+      sName.style.fontWeight = '700';
+      sName.textContent = m.senderName || 'Listener';
+      const sHandle = document.createElement('div');
+      sHandle.className = 'mono';
+      sHandle.style.fontSize = '11px';
+      sHandle.style.color = '#6c7a88';
+      sHandle.textContent = m.senderUsername ? `@${m.senderUsername}` : (m.senderId || '-');
+      sTd.appendChild(sName);
+      sTd.appendChild(sHandle);
+      tr.appendChild(sTd);
+
+      const typeTd = document.createElement('td');
+      const typeLbl = document.createElement('span');
+      typeLbl.className = m.type === 'room_invite' ? 'state-label ok' : (m.type === 'track_share' ? 'state-label info' : 'state-label muted');
+      typeLbl.textContent = m.type === 'room_invite' ? 'Undangan' : (m.type === 'track_share' ? 'Lagu' : 'Teks');
+      typeTd.appendChild(typeLbl);
+      tr.appendChild(typeTd);
+
+      const bodyTd = document.createElement('td');
+      if (m.text) {
+        const msgEl = document.createElement('div');
+        msgEl.textContent = m.text;
+        bodyTd.appendChild(msgEl);
+      }
+      if (m.roomInvite?.roomCode) {
+        const invEl = document.createElement('div');
+        invEl.className = 'mono';
+        invEl.style.fontSize = '11px';
+        invEl.style.color = '#34f5a4';
+        invEl.textContent = `Ruang ${m.roomInvite.roomCode}: ${m.roomInvite.roomName || ''}`;
+        bodyTd.appendChild(invEl);
+      }
+      if (m.track?.title) {
+        const trkEl = document.createElement('div');
+        trkEl.className = 'mono';
+        trkEl.style.fontSize = '11px';
+        trkEl.style.color = '#38bdf8';
+        trkEl.textContent = `Lagu: ${m.track.title}${m.track.artist ? ` — ${m.track.artist}` : ''}`;
+        bodyTd.appendChild(trkEl);
+      }
+      tr.appendChild(bodyTd);
+
+      const reactText = Object.entries(m.reactions || {})
+        .filter(([, arr]) => Array.isArray(arr) && arr.length > 0)
+        .map(([emoji, arr]) => `${emoji} ${arr.length}`)
+        .join(' · ');
+      appendCell(tr, reactText || '-', 'mono');
+      appendCell(tr, formatTime(m.createdAt), 'mono');
+
+      const actTd = document.createElement('td');
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'Hapus';
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/global-chat/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+          showNotice(els.dashBanner, 'Pesan obrolan berhasil dihapus.', 'ok');
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal menghapus pesan: ${err.message}`, 'error');
+          delBtn.disabled = false;
+        }
+      });
+      actTd.appendChild(delBtn);
+      tr.appendChild(actTd);
+
+      tbody.appendChild(tr);
+    });
+    els.globalChatTableWrap.appendChild(table);
+  }
+
+  function renderReportsTable(reports) {
+    clearNode(els.reportsTableWrap);
+    const q = (els.commSearchInput.value || '').trim().toLowerCase();
+    const raw = Array.isArray(reports) ? reports : [];
+    const list = q
+      ? raw.filter((rep) => `${rep.reason} ${rep.messagePreview} ${rep.reporterName}`.toLowerCase().includes(q))
+      : raw;
+    els.reportsCountBadge.textContent = String(raw.length);
+
+    if (list.length === 0) {
+      els.reportsTableWrap.appendChild(buildEmptyState('Tidak ada laporan pelanggaran masuk saat ini.'));
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Alasan', 'Cuplikan Pesan', 'Pelapor', 'Waktu', 'Tindakan']);
+    list.forEach((rep) => {
+      const tr = document.createElement('tr');
+      appendCell(tr, rep.reason || 'Dilaporkan pengguna');
+      appendCell(tr, rep.messagePreview || rep.messageId || '-');
+      appendCell(tr, rep.reporterName || '-', 'mono');
+      appendCell(tr, formatTime(rep.createdAt), 'mono');
+
+      const actTd = document.createElement('td');
+      const wrap = document.createElement('div');
+      wrap.style.display = 'flex';
+      wrap.style.gap = '6px';
+
+      const ignoreBtn = document.createElement('button');
+      ignoreBtn.type = 'button';
+      ignoreBtn.className = 'btn btn-sm';
+      ignoreBtn.textContent = 'Abaikan';
+      ignoreBtn.addEventListener('click', async () => {
+        ignoreBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/reports/${encodeURIComponent(rep.id)}/resolve`, {
+            method: 'POST',
+            body: JSON.stringify({ deleteMessage: false })
+          });
+          showNotice(els.dashBanner, 'Laporan ditutup tanpa menghapus pesan.', 'ok');
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal menutup laporan: ${err.message}`, 'error');
+          ignoreBtn.disabled = false;
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'btn btn-danger btn-sm';
+      delBtn.textContent = 'Hapus Pesan';
+      delBtn.addEventListener('click', async () => {
+        delBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/reports/${encodeURIComponent(rep.id)}/resolve`, {
+            method: 'POST',
+            body: JSON.stringify({ deleteMessage: true })
+          });
+          showNotice(els.dashBanner, 'Laporan diselesaikan dan pesan dihapus.', 'ok');
+          fetchOverview(false);
+        } catch (err) {
+          showNotice(els.dashBanner, `Gagal menghapus pesan: ${err.message}`, 'error');
+          delBtn.disabled = false;
+        }
+      });
+
+      wrap.appendChild(ignoreBtn);
+      wrap.appendChild(delBtn);
+      actTd.appendChild(wrap);
+      tr.appendChild(actTd);
+      tbody.appendChild(tr);
+    });
+    els.reportsTableWrap.appendChild(table);
+  }
+
+  /* =========================================================
+     DATABASE & USERS PAGE
+     ========================================================= */
+  function renderDbHealthTable(database) {
+    clearNode(els.dbHealthTableWrap);
+    const db = database || {};
+    els.dbDataDirLine.textContent = `Direktori penyimpanan: ${db.dataDir || 'data/'}`;
+    const stores = Array.isArray(db.stores) ? db.stores : [];
+    const totalBytes = stores.reduce((sum, s) => sum + (Number(s.sizeBytes) || 0), 0);
+    els.dbStorageTotalBadge.textContent = `${stores.length} store · ${formatBytes(totalBytes)}`;
+
+    if (stores.length === 0) {
+      els.dbHealthTableWrap.appendChild(buildEmptyState('Belum ada store JSON terdaftar di server.'));
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Nama Store', 'File JSON', 'Status Disk', 'Cadangan (.bak)', 'Rekaman', 'Ukuran', 'Pembaruan'], [4, 5]);
+    stores.forEach((st) => {
+      const tr = document.createElement('tr');
+      appendCell(tr, st.name || '-', 'mono');
+      appendCell(tr, st.filename || '-', 'mono');
+
+      const diskTd = document.createElement('td');
+      const diskLbl = document.createElement('span');
+      diskLbl.className = st.exists ? 'state-label ok' : 'state-label warn';
+      diskLbl.textContent = st.exists ? 'Tersimpan di disk' : 'Hanya memori';
+      diskTd.appendChild(diskLbl);
+      tr.appendChild(diskTd);
+
+      const bakTd = document.createElement('td');
+      const bakLbl = document.createElement('span');
+      bakLbl.className = st.backupExists ? 'state-label info' : 'state-label muted';
+      bakLbl.textContent = st.backupExists ? 'Siap (.bak)' : 'Belum ada';
+      bakTd.appendChild(bakLbl);
+      tr.appendChild(bakTd);
+
+      appendCell(tr, String(st.recordCount ?? 0), 'num-cell');
+      appendCell(tr, formatBytes(st.sizeBytes), 'num-cell');
+      appendCell(tr, formatTime(st.updatedAt), 'mono');
+      tbody.appendChild(tr);
+    });
+    els.dbHealthTableWrap.appendChild(table);
+  }
+
+  function renderUsersTable(users) {
+    clearNode(els.usersTableWrap);
+    const query = (els.userSearchInput.value || '').trim().toLowerCase();
+    const sortBy = els.userSortSelect.value || 'lastLogin';
+
+    const filtered = (Array.isArray(users) ? users : []).filter((u) => {
+      if (!query) return true;
+      return `${u.name || ''} ${u.username || ''} ${u.email || ''}`.toLowerCase().includes(query);
+    });
+
+    filtered.sort((a, b) => {
+      if (sortBy === 'liked') return (Number(b.likedSongsCount) || 0) - (Number(a.likedSongsCount) || 0);
+      if (sortBy === 'playlists') return (Number(b.playlistsCount) || 0) - (Number(a.playlistsCount) || 0);
+      if (sortBy === 'name') return String(a.name || '').localeCompare(String(b.name || ''), 'id');
+      return (Number(b.lastLoginAt) || 0) - (Number(a.lastLoginAt) || 0);
+    });
+
+    els.usersCountBadge.textContent = `${filtered.length} pengguna ditampilkan`;
+
+    if (filtered.length === 0) {
+      els.usersTableWrap.appendChild(
+        buildEmptyState(query ? 'Tidak ada pengguna yang cocok dengan pencarian.' : 'Belum ada pengguna Google Cloud Sync.')
+      );
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Nama & Username', 'Email', 'Disukai', 'Playlist', 'Artis', 'Login Terakhir'], [2, 3, 4]);
+    filtered.forEach((u) => {
+      const tr = document.createElement('tr');
+      const displayLabel = u.username ? `${u.name || 'Listener'} (@${u.username})` : (u.name || 'Listener');
+      appendCell(tr, displayLabel);
+      appendCell(tr, u.email || '-', 'mono');
+      appendCell(tr, String(u.likedSongsCount ?? 0), 'num-cell');
+      appendCell(tr, String(u.playlistsCount ?? 0), 'num-cell');
+      appendCell(tr, String(u.followedArtistsCount ?? 0), 'num-cell');
+      appendCell(tr, formatTime(u.lastLoginAt), 'mono');
+      tbody.appendChild(tr);
+    });
+    els.usersTableWrap.appendChild(table);
+  }
+
+  /* =========================================================
+     DIAGNOSTICS & ROUTE INSPECTOR PAGE
+     ========================================================= */
+  function renderRoutesTable() {
+    clearNode(els.routesTableWrap);
+    const methodFilter = els.routeMethodFilter.value || 'ALL';
+    const q = (els.routeSearchInput.value || '').trim().toLowerCase();
+
+    const list = cachedRoutes.filter((r) => {
+      if (methodFilter !== 'ALL' && String(r.method || '').toUpperCase() !== methodFilter) return false;
+      if (!q) return true;
+      return `${r.method || ''} ${r.path || ''} ${r.description || ''}`.toLowerCase().includes(q);
+    });
+
+    els.routesCountBadge.textContent = `${list.length} dari ${cachedRoutes.length} endpoint`;
+
+    if (list.length === 0) {
+      els.routesTableWrap.appendChild(
+        buildEmptyState(cachedRoutes.length === 0 ? 'Daftar endpoint belum dimuat.' : 'Tidak ada endpoint yang cocok dengan filter.')
+      );
+      return;
+    }
+
+    const { table, tbody } = buildTableShell(['Metode', 'Path Endpoint', 'Deskripsi']);
+    list.forEach((r) => {
+      const tr = document.createElement('tr');
+      const methodTd = document.createElement('td');
+      const mSpan = document.createElement('span');
+      const mUpper = String(r.method || 'GET').toUpperCase();
+      mSpan.className = mUpper === 'GET' ? 'state-label ok' : (mUpper === 'DELETE' ? 'state-label danger' : 'state-label info');
+      mSpan.textContent = mUpper;
+      methodTd.appendChild(mSpan);
+      tr.appendChild(methodTd);
+
+      appendCell(tr, r.path || '-', 'mono');
+      appendCell(tr, r.description || '-');
+      tbody.appendChild(tr);
+    });
+    els.routesTableWrap.appendChild(table);
+  }
+
+  async function loadRoutesInspector() {
+    if (!adminPasscode) return;
+    try {
+      const res = await adminFetch('/api/admin/routes');
+      cachedRoutes = Array.isArray(res.endpoints) ? res.endpoints : [];
+      routesLoaded = true;
+      renderRoutesTable();
+    } catch (err) {
+      clearNode(els.routesTableWrap);
+      els.routesTableWrap.appendChild(buildEmptyState(`Gagal memuat daftar route: ${err.message}`));
+    }
+  }
+
+  async function runHealthLatencyTest() {
+    els.diagTestLatencyBtn.disabled = true;
+    els.diagLatencyValue.textContent = 'Menguji...';
+    const t0 = performance.now();
+    try {
+      const res = await fetch('/api/health', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+      const elapsedMs = Math.round(performance.now() - t0);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      els.diagLatencyValue.textContent = `${elapsedMs} ms · Status 200 OK`;
+    } catch (err) {
+      els.diagLatencyValue.textContent = `Gagal (${err.message})`;
+    } finally {
+      els.diagTestLatencyBtn.disabled = false;
+    }
+  }
+
+  /* =========================================================
+     RENDER ENTIRE OVERVIEW SNAPSHOT
+     ========================================================= */
   function renderOverview(data) {
+    latestOverview = data;
     const s = data.server || {};
     const c = data.clients || {};
     const u = data.users || {};
@@ -672,59 +1073,63 @@
     const gc = data.globalChat || {};
     const reports = Array.isArray(data.reports) ? data.reports : [];
 
-    els.serverMetaLine.textContent = `${s.service || 'Archys'} v${s.version || '5.0.0'} · ${s.publicBaseUrl || ''}`;
+    els.serverMetaLine.textContent = `${s.service || 'Archys'} v${s.version || '5.0.0'} · Region ${s.region || 'ID'}`;
     els.lastSyncText.textContent = `Sync ${new Date().toLocaleTimeString('id-ID')}`;
+    els.sseOverviewMeta.textContent = `${data.sseClients ?? 0} stream SSE terhubung`;
+    els.runtimeArchLabel.textContent = `${s.nodeVersion || 'node'} · ${s.platform || 'linux'}`;
+
+    renderMemoryAndCache(s);
+    pushTelemetrySample(s, c);
+    renderActivityFeed(data);
 
     els.kpiUptime.textContent = formatUptime(s.uptimeSeconds);
-    els.kpiNodeRuntime.textContent = `${s.nodeVersion || 'node'} · ${s.platform || 'linux'}`;
-
-    els.kpiMemory.textContent = `${s.memoryMb ?? 0} / ${s.rssMb ?? 0} MB`;
-    els.kpiRegionAuth.textContent = `Region ${s.region || 'ID'} · API Auth: ${s.authRequired ? 'ON' : 'OPEN'}`;
-
-    const cache = s.cache || {};
-    els.kpiCache.textContent = `${cache.size ?? 0} / ${cache.maxEntries ?? 500}`;
-    els.kpiCacheSub.textContent = `Hit rate: ${cache.hitRate ?? '0%'}`;
+    els.kpiUptimeSub.textContent = `API Auth: ${s.authRequired ? 'Aktif (API Key)' : 'Terbuka'}`;
 
     els.kpiClients.textContent = `${c.active15m ?? 0} / ${c.total24h ?? 0}`;
-    els.kpiClientsSub.textContent = 'Online 15m · Unik 24j';
-    els.navClientsCount.textContent = String(c.active15m ?? 0);
+    els.kpiClientsSub.textContent = 'Online 15 menit · Unik 24 jam';
 
     els.kpiUsers.textContent = String(u.totalUsers ?? 0);
-    els.kpiOAuthState.textContent = `Google OAuth: ${s.googleOAuthConfigured ? 'Aktif' : 'Nonaktif'}`;
-    els.navUsersCount.textContent = String(u.totalUsers ?? 0);
+    els.kpiOAuthState.textContent = `Google OAuth: ${s.googleOAuthConfigured ? 'Terpasang' : 'Nonaktif'}`;
 
     const activeRooms = lt.activeRooms ?? 0;
-    const totalChatMsgs = gc.totalMessages ?? 0;
-    els.kpiRooms.textContent = `${activeRooms} ruang · ${totalChatMsgs} chat`;
-    els.kpiRoomsSub.textContent = reports.length > 0 ? `${reports.length} laporan masuk` : 'Komunitas aman terkendali';
-    els.navCommunityCount.textContent = String(activeRooms + reports.length);
+    const totalMsgs = gc.totalMessages ?? 0;
+    els.kpiRooms.textContent = `${activeRooms} ruang · ${totalMsgs} chat`;
+    els.kpiRoomsSub.textContent = reports.length > 0 ? `${reports.length} laporan perlu ditinjau` : 'Tidak ada laporan tertunda';
 
-    const sseLabel = `${data.sseClients ?? 0} stream aktif`;
-    els.sseClientsBadge.textContent = sseLabel;
-    els.sseClientsOverviewBadge.textContent = sseLabel;
+    renderDistributionBars(els.versionBarsWrap, c.byVersion, 'Belum ada perangkat Android yang mengirim heartbeat.', false);
+    renderDistributionBars(els.iconBarsWrap, c.byIcon, 'Belum ada data preferensi ikon aplikasi.', true);
 
-    renderChipGroup(els.versionChips, c.byVersion, 'Belum ada data');
-    renderChipGroup(els.iconChips, c.byIcon, 'Belum ada data');
-    renderRoomsTable(lt.rooms);
-    renderGlobalChatTable(gc.recentMessages);
-    renderReportsTable(reports);
-    renderDbHealthTable(data.database);
-
-    cachedUsers = Array.isArray(u.recentUsers) ? u.recentUsers : [];
-    renderUsersTable(cachedUsers);
-    renderNotificationsTable(data.notifications);
-
-    hydratePinnedNote(gc.pinnedNote);
+    els.sseClientsBadge.textContent = `${data.sseClients ?? 0} stream aktif`;
+    cachedNotifications = Array.isArray(data.notifications) ? data.notifications : [];
+    renderNotificationsTable(cachedNotifications);
 
     if (!formHydrated) {
       hydrateUpdateForm(data.appUpdate);
       formHydrated = true;
     } else if (data.appUpdate?.updatedAt) {
-      els.updateSavedBadge.textContent = `Update: ${formatTime(data.appUpdate.updatedAt)}`;
-      els.navVersionTag.textContent = data.appUpdate.latestVersion || '5.0';
+      els.updateSavedMeta.textContent = `Terakhir diubah: ${formatTime(data.appUpdate.updatedAt)}`;
     }
+
+    els.commActiveRoomsNum.textContent = String(activeRooms);
+    els.commTotalChatNum.textContent = String(totalMsgs);
+    els.commReportsNum.textContent = String(reports.length);
+    hydratePinnedNote(gc.pinnedNote);
+    renderRoomsTable(lt.rooms);
+    renderGlobalChatTable(gc.recentMessages);
+    renderReportsTable(reports);
+
+    renderDbHealthTable(data.database);
+    cachedUsers = Array.isArray(u.recentUsers) ? u.recentUsers : [];
+    renderUsersTable(cachedUsers);
+
+    els.diagApiAuthState.textContent = s.authRequired ? 'API Key Diperlukan' : 'Terbuka (Tanpa API Key)';
+    els.diagOAuthDocsState.textContent = `OAuth: ${s.googleOAuthConfigured ? 'Siap' : 'Belum'} · Docs: ${nodeInfoSnapshot?.publicDocs ? 'Publik' : 'Khusus Admin'}`;
+    els.diagCallbackUrl.textContent = nodeInfoSnapshot?.callbackUrl || `${s.publicBaseUrl || window.location.origin}/api/auth/google/callback`;
   }
 
+  /* =========================================================
+     POLLING, AUTH & HTTP HELPERS
+     ========================================================= */
   function stopPolling() {
     if (pollTimer) {
       clearInterval(pollTimer);
@@ -736,9 +1141,7 @@
     stopPolling();
     const ms = Number(els.refreshIntervalSelect.value || 0);
     if (ms > 0 && adminPasscode) {
-      pollTimer = setInterval(() => {
-        fetchOverview(false);
-      }, ms);
+      pollTimer = setInterval(() => fetchOverview(false), ms);
     }
   }
 
@@ -746,14 +1149,23 @@
     adminPasscode = '';
     formHydrated = false;
     pinHydrated = false;
+    routesLoaded = false;
+    latestOverview = null;
     cachedUsers = [];
+    cachedNotifications = [];
+    cachedRoutes = [];
+    telemetryHistory.length = 0;
     stopPolling();
+
     clearNode(els.roomsTableWrap);
-    clearNode(els.usersTableWrap);
-    clearNode(els.notifTableWrap);
     clearNode(els.globalChatTableWrap);
     clearNode(els.reportsTableWrap);
+    clearNode(els.notifTableWrap);
     clearNode(els.dbHealthTableWrap);
+    clearNode(els.usersTableWrap);
+    clearNode(els.routesTableWrap);
+    clearNode(els.activityFeedWrap);
+
     els.passcodeInput.value = '';
     els.dashboardView.classList.add('hidden');
     els.gateView.classList.remove('hidden');
@@ -787,12 +1199,12 @@
 
   async function fetchOverview(showFeedback) {
     if (!adminPasscode) return;
-    els.refreshBtn.disabled = true;
+    els.topSyncBtn.disabled = true;
     try {
       const data = await adminFetch('/api/admin/overview');
       renderOverview(data);
       if (showFeedback) {
-        showNotice(els.dashBanner, 'Data operasional berhasil disinkronkan.', 'ok');
+        showNotice(els.dashBanner, 'Data konsol berhasil disinkronkan dari server.', 'ok');
       }
     } catch (err) {
       if (err.status === 403) {
@@ -801,7 +1213,7 @@
       }
       showNotice(els.dashBanner, `Gagal memuat data: ${err.message}`, 'error');
     } finally {
-      els.refreshBtn.disabled = false;
+      els.topSyncBtn.disabled = false;
     }
   }
 
@@ -856,19 +1268,34 @@
     try {
       const res = await fetch('/api/node/info', { headers: { Accept: 'application/json' } });
       const info = await res.json();
-      els.nodeSubtitle.textContent = `v${info.version || '5.0.0'} · Region ${info.region || 'ID'}`;
+      nodeInfoSnapshot = info;
+      els.gateNodeVersion.textContent = `${info.service || 'Archys'} v${info.version || '5.0.0'}`;
+      els.gateNodeRegion.textContent = `${info.region || 'ID'} · ${info.authRequired ? 'API Key ON' : 'Open'}`;
+      els.gateNodeUptime.textContent = formatUptime(info.uptime);
+      els.gateOAuthReady.textContent = info.googleOAuthConfigured ? 'Terkonfigurasi' : 'Belum disetel';
       if (info.adminConfigured === false) {
         els.gateConfigWarn.classList.remove('hidden');
       }
     } catch {
-      els.nodeSubtitle.textContent = 'Node Offline / Tidak Terjangkau';
+      els.gateNodeVersion.textContent = 'Node Tidak Terjangkau';
     }
   }
 
+  /* =========================================================
+     EVENT WIRING
+     ========================================================= */
   els.togglePassBtn.addEventListener('click', () => {
     const nextType = els.passcodeInput.type === 'password' ? 'text' : 'password';
     els.passcodeInput.type = nextType;
     els.togglePassBtn.textContent = nextType === 'password' ? 'Lihat' : 'Sembunyi';
+  });
+
+  ['keydown', 'keyup'].forEach((evt) => {
+    els.passcodeInput.addEventListener(evt, (ev) => {
+      if (typeof ev.getModifierState === 'function') {
+        els.capsHint.classList.toggle('hidden', !ev.getModifierState('CapsLock'));
+      }
+    });
   });
 
   els.loginForm.addEventListener('submit', async (ev) => {
@@ -891,24 +1318,24 @@
       renderOverview(overview);
       els.gateView.classList.add('hidden');
       els.dashboardView.classList.remove('hidden');
-      switchTab(activeTab);
+      const initialHash = window.location.hash.replace(/^#/, '');
+      switchPage(PAGE_TITLES[initialHash] ? initialHash : activePage);
       startPolling();
     } catch (err) {
       adminPasscode = '';
       const msg = err.status === 403
         ? 'Admin Passcode salah atau belum disetel di server.'
-        : (err.status === 429 ? 'Terlalu banyak percobaan. Tunggu sebentar.' : err.message);
+        : (err.status === 429 ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : err.message);
       showNotice(els.gateError, msg, 'error');
     } finally {
       els.loginSubmitBtn.disabled = false;
-      els.loginSubmitBtn.textContent = 'Buka Command Center';
+      els.loginSubmitBtn.textContent = 'Masuk ke Konsol';
     }
   });
 
   els.logoutBtn.addEventListener('click', () => lockDashboard(''));
-  els.refreshBtn.addEventListener('click', () => fetchOverview(true));
+  els.topSyncBtn.addEventListener('click', () => fetchOverview(true));
   els.refreshIntervalSelect.addEventListener('change', startPolling);
-  els.userSearchInput.addEventListener('input', () => renderUsersTable(cachedUsers));
 
   els.quickFlushCacheBtn.addEventListener('click', () => handleFlushCache(els.quickFlushCacheBtn));
   els.quickSyncDiskBtn.addEventListener('click', () => handleCleanupSync(els.quickSyncDiskBtn));
@@ -917,6 +1344,30 @@
   els.dbFlushCacheBtn.addEventListener('click', () => handleFlushCache(els.dbFlushCacheBtn));
   els.dbSyncDiskBtn.addEventListener('click', () => handleCleanupSync(els.dbSyncDiskBtn));
   els.dbExportBtn.addEventListener('click', () => handleExportDb(els.dbExportBtn));
+
+  els.notifFilterSelect.addEventListener('change', () => renderNotificationsTable(cachedNotifications));
+  els.userSearchInput.addEventListener('input', () => renderUsersTable(cachedUsers));
+  els.userSortSelect.addEventListener('change', () => renderUsersTable(cachedUsers));
+  els.commSearchInput.addEventListener('input', () => {
+    if (!latestOverview) return;
+    renderRoomsTable(latestOverview.listenTogether?.rooms);
+    renderGlobalChatTable(latestOverview.globalChat?.recentMessages);
+    renderReportsTable(latestOverview.reports);
+  });
+
+  els.routeSearchInput.addEventListener('input', renderRoutesTable);
+  els.routeMethodFilter.addEventListener('change', renderRoutesTable);
+  els.diagTestLatencyBtn.addEventListener('click', runHealthLatencyTest);
+  els.diagCopyCallbackBtn.addEventListener('click', async () => {
+    const urlText = els.diagCallbackUrl.textContent || '';
+    if (!urlText || urlText === '-') return;
+    try {
+      await navigator.clipboard.writeText(urlText);
+      showNotice(els.dashBanner, 'URL Callback Google OAuth disalin ke clipboard.', 'ok');
+    } catch {
+      showNotice(els.dashBanner, 'Gagal menyalin otomatis. Silakan salin teks URL secara manual.', 'warn');
+    }
+  });
 
   [
     els.latestVersionInput,
@@ -927,7 +1378,9 @@
     els.forceUpdateInput,
     els.announcementEnabledInput,
     els.announcementTitleInput,
-    els.announcementMsgInput
+    els.announcementMsgInput,
+    els.notifTitleInput,
+    els.notifBodyInput
   ].forEach((input) => {
     input.addEventListener('input', updatePreview);
     input.addEventListener('change', updatePreview);
@@ -937,7 +1390,7 @@
     ev.preventDefault();
     const rawApkUrl = els.apkUrlInput.value.trim();
     if (rawApkUrl && !safeHttpUrl(rawApkUrl)) {
-      showNotice(els.dashBanner, 'URL APK harus menggunakan skema http:// atau https:// yang valid.', 'error');
+      showNotice(els.dashBanner, 'URL APK harus diawali http:// atau https:// yang valid.', 'error');
       return;
     }
     els.saveUpdateBtn.disabled = true;
@@ -957,7 +1410,7 @@
         })
       });
       hydrateUpdateForm(saved);
-      showNotice(els.dashBanner, `Konfigurasi pembaruan v${saved.latestVersion} berhasil diterbitkan & notifikasi OS dikirim.`, 'ok');
+      showNotice(els.dashBanner, `Konfigurasi pembaruan v${saved.latestVersion} berhasil diterbitkan.`, 'ok');
       fetchOverview(false);
     } catch (err) {
       if (err.status === 403) {
@@ -1010,7 +1463,8 @@
       els.notifTitleInput.value = '';
       els.notifBodyInput.value = '';
       els.notifApkUrlInput.value = '';
-      showNotice(els.dashBanner, 'Notifikasi push berhasil disiarkan langsung ke APK.', 'ok');
+      updatePreview();
+      showNotice(els.dashBanner, 'Notifikasi push berhasil disiarkan ke perangkat Android.', 'ok');
       fetchOverview(false);
     } catch (err) {
       if (err.status === 403) {
@@ -1041,7 +1495,7 @@
       });
       pinHydrated = false;
       hydratePinnedNote(res.pinnedNote);
-      showNotice(els.dashBanner, 'Sorotan Obrolan Umum berhasil diperbarui.', 'ok');
+      showNotice(els.dashBanner, 'Sorotan Obrolan Umum berhasil dipasang.', 'ok');
       fetchOverview(false);
     } catch (err) {
       showNotice(els.dashBanner, `Gagal memasang sorotan: ${err.message}`, 'error');
